@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HYBO-CityInsideOut | Telangana Urban Governance & Citizen AI</title>
+  <meta name="description" content="Official AI-powered Urban Governance & Citizen Assistance Platform for Telangana State. Powered by Hugging Face & Supabase pgvector.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css?v=20261014_2">
+</head>
+<body>
+
+  <!-- ==============================================================================
+       HEADER SECTION (REQUIREMENT 1: [Telangana Logo] HYBO)
+       ============================================================================== -->
+  <header class="app-header">
+    <div class="brand-section" id="hybo-brand-logo-btn" title="Click to view Telangana Government Portal Directory" role="button" tabindex="0">
+      <img src="/static/assets/telangana_emblem.svg" alt="Government of Telangana Emblem" class="telangana-header-logo">
+      <div class="brand-title">
+        <div class="brand-title-row">
+          <span class="brand-tag-gov">TELANGANA STATE</span>
+          <h1 class="brand-name">HYBO</h1>
+        </div>
+        <span class="brand-sub">CityInsideOut • Urban Governance & Citizen AI</span>
+      </div>
+    </div>
+
+    <!-- Active AI & Database Platform Badges -->
+    <div class="header-badges">
+      <div class="pill-badge hf" id="ai-engine-badge" title="Active Local LLM Engine: Ollama qwen3:8b">
+        <span>🦙</span>
+        <span>Ollama qwen3:8b</span>
+      </div>
+      <div class="pill-badge supabase" title="Persistent Database & pgvector Storage">
+        <span>⚡</span>
+        <span>Supabase pgvector</span>
+      </div>
+      <div class="pill-badge role" id="current-user-role-badge">
+        <span>👤</span>
+        <span>Citizen (Public)</span>
+      </div>
+    </div>
+
+    <!-- User & Quick Role Switcher (For testing roles and permissions) -->
+    <div class="header-actions">
+      <select id="quick-role-select" class="form-control" style="padding: 0.35rem 0.6rem; font-size: 0.75rem; width: auto;" title="Quick switch test roles">
+        <option value="citizen">👤 Test: Citizen (Public)</option>
+        <option value="official_pending">⏳ Test: Official (Pending Verification)</option>
+        <option value="official_verified">✅ Test: Official (Verified GHMC)</option>
+        <option value="admin">🛡️ Test: System Admin</option>
+      </select>
+
+      <button id="auth-action-btn" class="btn btn-secondary">Sign In / Register</button>
+    </div>
+  </header>
+
+  <!-- ==============================================================================
+       NAVIGATION TABS
+       ============================================================================== -->
+  <nav class="app-nav">
+    <button class="nav-tab-btn active" data-tab="citizen">
+      <span>🏙️</span>
+      <span>Citizen & City Portal</span>
+    </button>
+    <button class="nav-tab-btn" data-tab="official">
+      <span>🏛️</span>
+      <span>Government Official Workspace</span>
+    </button>
+    <button class="nav-tab-btn" data-tab="admin">
+      <span>⚙️</span>
+      <span>Origin / Data Management & Admin</span>
+    </button>
+  </nav>
+
+  <!-- ==============================================================================
+       MAIN WORKSPACE CONTAINER
+       ============================================================================== -->
+  <main class="app-main">
+
+    <!-- ==========================================
+         TAB 1: CITIZEN & CITY PORTAL (HOME PAGE)
+         ========================================== -->
+    <section id="tab-citizen" class="tab-pane active">
+
+      <!-- Live Governance News Ticker -->
+      <div class="news-updates-strip">
+        <span class="news-tag">⚡ GOVERNANCE BULLETIN</span>
+        <span class="news-text">
+          Praja Palana welfare verification in progress across all 33 districts • Free power up to 200 units under Gruha Jyothi active • TGSRTC Mahalakshmi free travel enabled for domicile women • TSSPDCL 24/7 helpline 1912 operational.
+        </span>
+        <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.72rem;" onclick="HYBO.openPortalDirectory()">
+          Portals Directory ↗
+        </button>
+      </div>
+
+      <!-- ==============================================================================
+           MAP & AUTHENTICATION SPLIT STAGE (REQUIREMENTS 2, 3, 5, 6, 7, 8)
+           ============================================================================== -->
+      <div id="map-auth-stage-section" class="map-auth-stage-section">
+        <!-- Backdrop Blur Overlay (Blurs everything behind when auth panel opens) -->
+        <div class="stage-backdrop-overlay" id="stage-backdrop-overlay" onclick="HYBO.closeAuthModal()"></div>
+
+        <!-- Stage Container holding Map (Left) and Auth Panel (Right) -->
+        <div class="stage-container state-normal" id="stage-container">
+          
+          <!-- LEFT / CENTER: 2D INTERACTIVE TELANGANA DISTRICT MAP (SHARP) -->
+          <div class="stage-map-column" id="stage-map-column">
+            <div class="map-card-wrapper">
+              <div class="map-header-bar">
+                <div class="map-header-left">
+                  <span class="live-pulse-dot"></span>
+                  <h3>2D Interactive Telangana District Map</h3>
+                  <span class="badge badge-primary">33 Districts</span>
+                </div>
+                <div class="map-instructions">
+                  <span>Hover to inspect district metrics • Click to view district portal</span>
+                </div>
+              </div>
+
+              <!-- 2D SVG Telangana District Map Viewport -->
+              <div class="svg-map-viewport" id="svg-map-viewport">
+                <!-- SVG injected dynamically via map.js -->
+
+                <!-- Floating Compact Information Card on Hover (Requirement 3) -->
+                <div id="district-hover-card" class="district-hover-card">
+                  <div class="hover-card-header">
+                    <span id="hover-district-name">HYDERABAD</span>
+                    <span id="hover-district-no" class="hover-badge">District No: 04</span>
+                  </div>
+                  <div class="hover-card-body">
+                    <div class="hover-metric-row">
+                      <span class="metric-label">Collector:</span>
+                      <span id="hover-collector" class="metric-val">Ms. Priyanka Ala, IAS</span>
+                    </div>
+                    <div class="hover-metric-row">
+                      <span class="metric-label">Mandals:</span>
+                      <span id="hover-mandals" class="metric-val">16</span>
+                    </div>
+                    <div class="hover-metric-row">
+                      <span class="metric-label">Population:</span>
+                      <span id="hover-population" class="metric-val">3,943,323</span>
+                    </div>
+                    <div class="hover-metric-row">
+                      <span class="metric-label">Area:</span>
+                      <span id="hover-area" class="metric-val">217 km²</span>
+                    </div>
+                    <div class="hover-metric-row">
+                      <span class="metric-label">Helpline:</span>
+                      <span id="hover-helpline" class="metric-val">040-23202833</span>
+                    </div>
+                  </div>
+                  <div class="hover-card-footer">
+                    <span>👉 Click district to open full portal</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: AUTHENTICATION PANEL (SLIDES IN UPON LOGIN / REGISTER CLICK, SHARP) -->
+          <div class="stage-auth-column" id="stage-auth-column">
+            <div class="auth-card" id="auth-panel-card">
+              <!-- Close Button (Requirement 7) -->
+              <button class="auth-close-btn" id="auth-close-btn" onclick="HYBO.closeAuthModal()" title="Close Authentication (Esc)">✕</button>
+
+              <div class="auth-panel-header">
+                <h2>Citizen & Official Access</h2>
+                <p>Secure Role-Based Authentication with OTP Verification</p>
+              </div>
+
+              <!-- Switcher: LOGIN | REGISTER (Requirement 8) -->
+              <div class="auth-switch-strip">
+                <button class="auth-switch-btn active" id="auth-switch-login" onclick="HYBO.setAuthMode('login', HYBO.activeAuthRole)">LOGIN</button>
+                <button class="auth-switch-btn" id="auth-switch-register" onclick="HYBO.setAuthMode('register', HYBO.activeAuthRole)">REGISTER</button>
+              </div>
+
+              <!-- Role Selector: CITIZEN | GOVERNMENT OFFICIAL -->
+              <div class="auth-role-toggle">
+                <button class="role-pill-btn active" id="auth-role-citizen" onclick="HYBO.setAuthMode(HYBO.activeAuthTab, 'citizen')">
+                  <span>👤 Citizen</span>
+                </button>
+                <button class="role-pill-btn" id="auth-role-official" onclick="HYBO.setAuthMode(HYBO.activeAuthTab, 'official')">
+                  <span>🏛️ Govt Official</span>
+                </button>
+              </div>
+
+              <!-- FORM 1: CITIZEN LOGIN -->
+              <div id="form-citizen-login" class="auth-form-content">
+                <div class="form-group">
+                  <label>Mobile Number or Email</label>
+                  <input type="text" id="login-citizen-id" class="form-control" placeholder="9876543210 or citizen@gmail.com" value="citizen.kavitha@gmail.com">
+                </div>
+                <div class="form-group">
+                  <label>Password or OTP</label>
+                  <input type="password" id="login-citizen-pass" class="form-control" placeholder="••••••••" value="Citizen@1234">
+                </div>
+                <button class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitCitizenLogin()">
+                  Sign In as Citizen 🚀
+                </button>
+              </div>
+
+              <!-- FORM 2: CITIZEN REGISTER -->
+              <div id="form-citizen-register" class="auth-form-content hidden">
+                <div class="form-group">
+                  <label>Full Name</label>
+                  <input type="text" id="reg-citizen-name" class="form-control" placeholder="Kavitha Reddy">
+                </div>
+                <div class="form-group">
+                  <label>Mobile Number</label>
+                  <input type="tel" id="reg-citizen-phone" class="form-control" placeholder="9876543210">
+                </div>
+                <div class="form-group">
+                  <label>Email Address</label>
+                  <input type="email" id="reg-citizen-email" class="form-control" placeholder="kavitha@example.com">
+                </div>
+                <div class="form-group">
+                  <label>District</label>
+                  <select id="reg-citizen-district" class="form-control">
+                    <option value="Hyderabad">Hyderabad</option>
+                    <option value="Rangareddy">Rangareddy</option>
+                    <option value="Medchal-Malkajgiri">Medchal-Malkajgiri</option>
+                    <option value="Warangal">Warangal</option>
+                    <option value="Karimnagar">Karimnagar</option>
+                    <option value="Nizamabad">Nizamabad</option>
+                    <option value="All Telangana">Other District</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Password</label>
+                  <input type="password" id="reg-citizen-password" class="form-control" placeholder="Minimum 6 characters">
+                </div>
+                <div class="form-group">
+                  <label>Confirm Password</label>
+                  <input type="password" id="reg-citizen-confirm-password" class="form-control" placeholder="Re-enter password">
+                </div>
+                <button class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitCitizenRegister()">
+                  Generate OTP & Register Citizen
+                </button>
+              </div>
+
+              <!-- FORM 3: OFFICIAL LOGIN -->
+              <div id="form-official-login" class="auth-form-content hidden">
+                <div class="form-group">
+                  <label>Government Employee ID or Official Email</label>
+                  <input type="text" id="login-official-id" class="form-control" placeholder="TG-GHMC-1001 or official.ghmc@telangana.gov.in" value="official.ghmc@telangana.gov.in">
+                </div>
+                <div class="form-group">
+                  <label>Password or OTP</label>
+                  <input type="password" id="login-official-pass" class="form-control" placeholder="••••••••" value="Official@1234">
+                </div>
+                <button class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitOfficialLogin()">
+                  Sign In as Government Official 🏛️
+                </button>
+              </div>
+
+              <!-- FORM 4: OFFICIAL REGISTER -->
+              <div id="form-official-register" class="auth-form-content hidden">
+                <div class="notice-box">
+                  ⚠️ <strong>Mandatory Security Protocol:</strong> Official accounts enter <code>pending_verification</code> status. Privileged departmental circular access requires administrative validation.
+                </div>
+                <div class="form-group">
+                  <label>Full Name</label>
+                  <input type="text" id="reg-official-name" class="form-control" placeholder="K. Madhavi Rao, EE">
+                </div>
+                <div class="form-group">
+                  <label>Government Employee ID</label>
+                  <input type="text" id="reg-official-govid" class="form-control" placeholder="e.g. TG-GHMC-4412">
+                </div>
+                <div class="form-group">
+                  <label>Official Mobile Number</label>
+                  <input type="tel" id="reg-official-phone" class="form-control" placeholder="9876500000">
+                </div>
+                <div class="form-group">
+                  <label>Official Email</label>
+                  <input type="email" id="reg-official-email" class="form-control" placeholder="officer@telangana.gov.in">
+                </div>
+                <div class="form-group">
+                  <label>Department</label>
+                  <select id="reg-official-dept" class="form-control">
+                    <option value="Greater Hyderabad Municipal Corporation">Greater Hyderabad Municipal Corporation (GHMC)</option>
+                    <option value="Hyderabad Metropolitan Development Authority">Hyderabad Metropolitan Development Authority (HMDA)</option>
+                    <option value="Southern Power Distribution Company of Telangana">TSSPDCL (Electricity)</option>
+                    <option value="Northern Power Distribution Company of Telangana">TSNPDCL (Electricity)</option>
+                    <option value="Hyderabad Metropolitan Water Supply & Sewerage Board">HMWSSB (Water Supply)</option>
+                    <option value="Revenue & Registration Department">Revenue & Registration (Dharani)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Designation</label>
+                  <input type="text" id="reg-official-desig" class="form-control" placeholder="Executive Engineer">
+                </div>
+                <div class="form-group">
+                  <label>Password</label>
+                  <input type="password" id="reg-official-password" class="form-control" placeholder="Minimum 6 characters">
+                </div>
+                <div class="form-group">
+                  <label>Confirm Password</label>
+                  <input type="password" id="reg-official-confirm-password" class="form-control" placeholder="Re-enter password">
+                </div>
+                <button class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitOfficialRegister()">
+                  Submit for Administrative Verification ⏳
+                </button>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Core Welfare Schemes Section -->
+      <div class="section-header">
+        <h2><span>🛡️</span> Key Telangana Welfare Schemes (Praja Palana)</h2>
+      </div>
+
+      <div class="cards-grid">
+        <div class="service-card">
+          <div>
+            <div class="service-card-header">
+              <span class="service-dept-tag">Transport & Welfare</span>
+              <span class="badge badge-success">Active</span>
+            </div>
+            <h3>Mahalakshmi Scheme</h3>
+            <p>Free bus travel for all domicile women and transgender persons in TGSRTC Palle Velugu & Express buses, plus Rs 2,500 monthly financial aid.</p>
+            <div class="service-contact-info">
+              <div>📞 Helpline: <strong>040-69440000</strong> (TGSRTC)</div>
+              <div>🌐 Portal: <a href="https://prajapalana.telangana.gov.in" target="_blank">prajapalana.telangana.gov.in</a></div>
+            </div>
+          </div>
+          <button class="btn btn-secondary" style="font-size: 0.75rem; margin-top: 0.75rem;" onclick="ChatModule.openWithPrompt('How do I benefit from the Mahalakshmi free bus scheme in Telangana?')">
+            Ask Details 💬
+          </button>
+        </div>
+
+        <div class="service-card">
+          <div>
+            <div class="service-card-header">
+              <span class="service-dept-tag">Energy & Power</span>
+              <span class="badge badge-success">Active</span>
+            </div>
+            <h3>Gruha Jyothi (Free Power)</h3>
+            <p>Provides up to 200 units of free domestic electricity per month for eligible white ration card households across TSSPDCL & TSNPDCL.</p>
+            <div class="service-contact-info">
+              <div>📞 Helpline: <strong>1912</strong> (TSSPDCL / TSNPDCL)</div>
+              <div>🌐 Portal: <a href="https://www.tssspdcl.com" target="_blank">tssspdcl.com</a></div>
+            </div>
+          </div>
+          <button class="btn btn-secondary" style="font-size: 0.75rem; margin-top: 0.75rem;" onclick="ChatModule.openWithPrompt('How to link USCNO and Aadhaar for Gruha Jyothi 200 units free power?')">
+            Ask Details 💬
+          </button>
+        </div>
+
+        <div class="service-card">
+          <div>
+            <div class="service-card-header">
+              <span class="service-dept-tag">Agriculture</span>
+              <span class="badge badge-success">Active</span>
+            </div>
+            <h3>Rythu Bharosa</h3>
+            <p>Annual financial support of Rs 15,000 per acre for farmers and tenant farmers, and Rs 12,000 per year for landless agricultural laborers.</p>
+            <div class="service-contact-info">
+              <div>📞 Helpline: <strong>040-23454071</strong> (Agri Directorate)</div>
+              <div>🌐 Portal: <a href="https://dharani.telangana.gov.in" target="_blank">dharani.telangana.gov.in</a></div>
+            </div>
+          </div>
+          <button class="btn btn-secondary" style="font-size: 0.75rem; margin-top: 0.75rem;" onclick="ChatModule.openWithPrompt('What is the eligibility criteria for Rythu Bharosa in Telangana?')">
+            Ask Details 💬
+          </button>
+        </div>
+      </div>
+
+      <!-- Core Departments -->
+      <div class="section-header">
+        <h2><span>🏢</span> Telangana Government Departments & Citizen Helplines</h2>
+      </div>
+      <div id="departments-grid" class="cards-grid">
+        <!-- Rendered dynamically via app.js -->
+      </div>
+
+      <!-- 33 Districts Directory -->
+      <div id="districts-section" style="margin-top: 2rem;">
+        <div class="section-header">
+          <h2><span>🗺️</span> 33 Telangana Districts Directory & Helplines</h2>
+        </div>
+
+        <div class="directory-search-bar">
+          <input type="text" id="district-search" class="search-input" placeholder="🔍 Search district name, headquarters, or collector (e.g. Hyderabad, Warangal, Medchal)...">
+        </div>
+
+        <div class="districts-table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>District No</th>
+                <th>District Name</th>
+                <th>Headquarters</th>
+                <th>District Collector</th>
+                <th>Zone</th>
+                <th>Official Helpline / Phone</th>
+                <th>Administrative Action</th>
+              </tr>
+            </thead>
+            <tbody id="districts-table-body">
+              <!-- Rendered dynamically via app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==========================================
+         TAB 2: GOVERNMENT OFFICIAL WORKSPACE
+         ========================================== -->
+    <section id="tab-official" class="tab-pane">
+      <div class="district-hero-card" style="margin-bottom: 1.5rem; background: #FFFFFF;">
+        <div>
+          <div class="badge badge-warning" style="margin-bottom: 0.4rem; display: inline-block;">🔒 Restricted Intranet</div>
+          <h2 class="district-title">🏛️ Official Government Intranet & Protocol Repository</h2>
+          <p class="district-desc">
+            Internal administrative circulars, department standard operating procedures (SOPs), monsoon inundation protocols, 
+            and disaster management resources.
+          </p>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <h2><span>📋</span> Internal Department Documents & Operational SOPs</h2>
+      </div>
+
+      <div id="official-docs-container" class="cards-grid">
+        <!-- Loaded dynamically based on active user permission -->
+      </div>
+    </section>
+
+    <!-- ==========================================
+         TAB 3: ORIGIN / DATA MANAGEMENT & ADMIN
+         ========================================== -->
+    <section id="tab-admin" class="tab-pane">
+      <div class="section-header">
+        <h2><span>📥</span> Origin / Data Management (Document Ingestion Pipeline)</h2>
+      </div>
+
+      <!-- Ingestion Dropzone -->
+      <div class="service-card" style="margin-bottom: 1.5rem; text-align: center; padding: 2rem; cursor: pointer; border: 2px dashed var(--primary);" id="upload-dropzone" onclick="document.getElementById('file-input').click()">
+        <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📂</div>
+        <h3>Click or Drag & Drop Documents to Ingest</h3>
+        <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0.5rem 0;">
+          Supported Formats: <strong>PDF, DOCX, XLSX, XLS, CSV, TXT, JSON, PY, IPYNB, MD</strong> (Max 25MB). Code files treated safely as text data.
+        </p>
+        <input type="file" id="file-input" style="display: none;" accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.json,.py,.ipynb,.md">
+        <div id="selected-file-info" style="font-weight: 700; color: var(--primary); margin-top: 0.5rem;"></div>
+      </div>
+
+      <!-- Ingestion Form Fields -->
+      <div class="cards-grid" style="margin-bottom: 1.5rem;">
+        <div class="form-group">
+          <label>Department</label>
+          <select id="doc-department" class="form-control">
+            <option value="Greater Hyderabad Municipal Corporation">GHMC (Municipal)</option>
+            <option value="Southern Power Distribution Company of Telangana">TSSPDCL (Electricity)</option>
+            <option value="Northern Power Distribution Company of Telangana">TSNPDCL (Electricity)</option>
+            <option value="Hyderabad Metropolitan Water Supply & Sewerage Board">HMWSSB (Water)</option>
+            <option value="General Administration">General Administration</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>District</label>
+          <select id="doc-district" class="form-control">
+            <option value="All Telangana">All Telangana</option>
+            <option value="Hyderabad">Hyderabad</option>
+            <option value="Rangareddy">Rangareddy</option>
+            <option value="Medchal-Malkajgiri">Medchal-Malkajgiri</option>
+            <option value="Warangal">Warangal</option>
+            <option value="Karimnagar">Karimnagar</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Document Category</label>
+          <select id="doc-category" class="form-control">
+            <option value="Citizen Service">Citizen Service</option>
+            <option value="Welfare Scheme">Welfare Scheme</option>
+            <option value="Regulatory / Policy">Regulatory / Policy</option>
+            <option value="Internal Circular">Internal Circular</option>
+            <option value="Emergency Protocol">Emergency Protocol</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Access Level</label>
+          <select id="doc-access-level" class="form-control">
+            <option value="PUBLIC">PUBLIC (Citizens & Officials)</option>
+            <option value="OFFICIAL_INTERNAL">OFFICIAL_INTERNAL (Verified Dept Only)</option>
+            <option value="CONFIDENTIAL_ADMIN">CONFIDENTIAL_ADMIN (System Admin Only)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Required Role</label>
+          <select id="doc-required-role" class="form-control">
+            <option value="CITIZEN">CITIZEN</option>
+            <option value="OFFICIAL">OFFICIAL</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Official Source Organization</label>
+          <input type="text" id="doc-source" class="form-control" value="Government of Telangana">
+        </div>
+
+        <div class="form-group">
+          <label>Source Portal URL (Optional)</label>
+          <input type="url" id="doc-url" class="form-control" placeholder="https://telangana.gov.in/service">
+        </div>
+      </div>
+
+
+      <div style="display: flex; justify-content: flex-end; margin-bottom: 2rem;">
+        <button id="submit-upload-btn" class="btn btn-primary" style="padding: 0.65rem 1.5rem;">
+          Ingest & Embed to Supabase pgvector 🚀
+        </button>
+      </div>
+
+      <!-- Ingested Documents Registry -->
+      <div class="section-header">
+        <h2><span>📑</span> Indexed Knowledge Base Registry</h2>
+      </div>
+      <div class="districts-table-container" style="margin-bottom: 2.5rem;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Document Filename</th>
+              <th>Department</th>
+              <th>Access Level</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="documents-table-body">
+            <!-- Loaded dynamically via admin.js -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Official Account Verification Queue -->
+      <div class="section-header">
+        <h2><span>🛡️</span> Government Official Account Verification Queue</h2>
+      </div>
+      <div class="districts-table-container" style="margin-bottom: 2.5rem;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Applicant Name</th>
+              <th>Email Address</th>
+              <th>Govt Employee ID</th>
+              <th>Department</th>
+              <th>Status</th>
+              <th>Administrative Action</th>
+            </tr>
+          </thead>
+          <tbody id="pending-officials-body">
+            <!-- Loaded dynamically via admin.js -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- System Config & Audit Trail -->
+      <div class="section-header">
+        <h2><span>⚙️</span> Active Hugging Face & Supabase Architecture</h2>
+      </div>
+      <div id="system-config-display" style="margin-bottom: 2.5rem;"></div>
+
+      <div class="section-header">
+        <h2><span>📜</span> Security & Privilege Audit Trail</h2>
+      </div>
+      <div class="districts-table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Action</th>
+              <th>User Role</th>
+              <th>Status</th>
+              <th>Audit Details</th>
+            </tr>
+          </thead>
+          <tbody id="audit-logs-body">
+            <!-- Loaded dynamically via admin.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==============================================================================
+       DEDICATED DISTRICT PORTAL PAGE VIEW (REQUIREMENT 4)
+       ============================================================================== -->
+  <div id="district-page-view" style="max-width: 1280px; margin: 1rem auto 4rem auto; padding: 0 2rem;">
+    <!-- Injected dynamically via map.js -->
+  </div>
+
+  <!-- ==============================================================================
+       FLOATING CHATBOT WIDGET (REQUIREMENTS 10, 11, 12, 13)
+       ============================================================================== -->
+  <!-- Launcher Button -->
+  <div class="floating-chat-launcher">
+    <button id="chat-launcher-btn" class="chat-launcher-btn" title="Open Telangana Civic AI Assistant">
+      <span style="font-size: 1.2rem;">🏛️</span>
+      <span>Ask HYBO AI Assistant</span>
+    </button>
+  </div>
+
+  <!-- Floating Window Container -->
+  <div id="floating-chat-container" class="floating-chat-container">
+    <!-- Header -->
+    <div class="chat-header">
+      <div class="chat-header-top">
+        <div class="chat-title-group">
+          <img src="/static/assets/telangana_emblem.svg" alt="Telangana" style="width: 24px; height: 24px;">
+          <div>
+            <h3>HYBO AI Assistant</h3>
+            <span style="font-size: 0.68rem; color: var(--text-muted); display: block;">Telangana Grounded Governance Engine</span>
+          </div>
+        </div>
+        <div class="chat-controls">
+          <button id="chat-maximize-btn" class="chat-icon-btn" title="Toggle Fullscreen">⛶</button>
+          <button id="chat-close-btn" class="chat-icon-btn" title="Close Window">✕</button>
+        </div>
+      </div>
+
+      <!-- Multilingual Selector Strip (Requirement 10 & 11) -->
+      <div class="chat-lang-selector-strip">
+        <span class="lang-label">🌐 Language:</span>
+        <button class="lang-btn active" data-lang="en">English</button>
+        <button class="lang-btn" data-lang="te">తెలుగు</button>
+        <button class="lang-btn" data-lang="hi">हिन्दी</button>
+        <button class="lang-btn" data-lang="ur">اردو</button>
+      </div>
+    </div>
+
+    <!-- Messages Scroll Feed -->
+    <div id="chat-messages-scroll" class="chat-messages-scroll">
+      <!-- Rendered dynamically via chat.js -->
+    </div>
+
+    <!-- Input Bar -->
+    <div class="chat-input-bar">
+      <input type="text" id="chat-input-field" class="chat-input-field" placeholder="Ask about Telangana schemes, GHMC, power, water, districts..." autocomplete="off">
+      <button id="chat-send-btn" class="chat-send-btn" title="Send Question">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       TELANGANA GOVERNMENT PORTAL DIRECTORY MODAL (REQUIREMENT 1)
+       ============================================================================== -->
+  <div id="portals-directory-modal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2>
+          <img src="/static/assets/telangana_emblem.svg" alt="Emblem" style="width: 32px; height: 32px;">
+          <span>Telangana State Government Portal Directory</span>
+        </h2>
+        <button class="auth-close-btn" onclick="HYBO.closePortalDirectory()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom: 1rem;">
+          <input type="text" id="portal-directory-search" class="search-input" placeholder="🔍 Search department, portal, or district..." oninput="HYBO.filterPortalDirectory(this.value)">
+        </div>
+
+        <div style="margin-bottom: 1.25rem; background: #EFF6FF; border: 1px solid var(--border-color); padding: 0.85rem; border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <strong>Official State Portal of Telangana</strong>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0.15rem 0;">Primary gateway to state government departments, orders, and publications.</p>
+          </div>
+          <a href="https://www.telangana.gov.in" target="_blank" class="btn btn-primary" style="font-size: 0.78rem;">
+            Visit telangana.gov.in ↗
+          </a>
+        </div>
+
+        <h3 style="font-size: 0.95rem; color: var(--primary); margin: 1rem 0 0.5rem 0;">🏛️ Major Departments & Public Utilities</h3>
+        <div id="portal-dir-departments" class="dir-grid"></div>
+
+        <h3 style="font-size: 0.95rem; color: var(--primary); margin: 1.5rem 0 0.5rem 0;">🗺️ 33 District Collectorate Portals</h3>
+        <div id="portal-dir-districts" class="dir-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Application Scripts -->
+  <script src="/static/js/app.js?v=20261014_2"></script>
+  <script src="/static/js/map.js?v=20261014_2"></script>
+  <script src="/static/js/chat.js?v=20261014_2"></script>
+  <script src="/static/js/admin.js?v=20261014_2"></script>
+
+  <!-- Inline Auth Handlers -->
+  <script>
+    async function submitCitizenLogin() {
+      const email = document.getElementById('login-citizen-id').value.trim();
+      const password = document.getElementById('login-citizen-pass').value;
+      if (!email || !password) return alert('Please enter email/mobile and password.');
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          HYBO.token = data.access_token;
+          localStorage.setItem('hybo_token', data.access_token);
+          HYBO.currentUser = {
+            id: data.user_id,
+            email: data.email,
+            full_name: data.full_name,
+            role: data.role,
+            status: data.status,
+            department: data.department
+          };
+          HYBO.updateUserUI(HYBO.currentUser);
+          HYBO.closeAuthModal();
+          HYBO.showToast(`Welcome back, ${data.full_name}!`);
+        } else {
+          const err = await res.json();
+          alert(err.detail || 'Citizen login failed.');
+        }
+      } catch (e) {
+        alert('Network error: ' + e.message);
+      }
+    }
+
+    async function submitOfficialLogin() {
+      const email = document.getElementById('login-official-id').value.trim();
+      const password = document.getElementById('login-official-pass').value;
+      if (!email || !password) return alert('Please enter government ID/email and password.');
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          HYBO.token = data.access_token;
+          localStorage.setItem('hybo_token', data.access_token);
+          HYBO.currentUser = {
+            id: data.user_id,
+            email: data.email,
+            full_name: data.full_name,
+            role: data.role,
+            status: data.status,
+            department: data.department
+          };
+          HYBO.updateUserUI(HYBO.currentUser);
+          HYBO.closeAuthModal();
+          HYBO.showToast(`Welcome Official, ${data.full_name}!`);
+        } else {
+          const err = await res.json();
+          alert(err.detail || 'Official login failed.');
+        }
+      } catch (e) {
+        alert('Network error: ' + e.message);
+      }
+    }
+
+    async function submitCitizenRegister() {
+      const full_name = document.getElementById('reg-citizen-name').value.trim();
+      const phone = document.getElementById('reg-citizen-phone').value.trim();
+      const email = document.getElementById('reg-citizen-email').value.trim();
+      const district = document.getElementById('reg-citizen-district').value;
+      const password = document.getElementById('reg-citizen-password').value;
+      const confirmPassword = document.getElementById('reg-citizen-confirm-password').value;
+
+      if (!full_name || !email || !password) return alert('Please fill in all required fields.');
+      if (password !== confirmPassword) return alert('Passwords do not match.');
+
+      try {
+        const res = await fetch('/api/auth/register-citizen', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ full_name, email, phone, district, password })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          alert(`Citizen registration successful! Demo verification OTP is ${data.demo_otp_code}. Please log in.`);
+          HYBO.setAuthMode('login', 'citizen');
+        } else {
+          const err = await res.json();
+          alert(err.detail || 'Citizen registration failed.');
+        }
+      } catch (e) {
+        alert('Network error: ' + e.message);
+      }
+    }
+
+    async function submitOfficialRegister() {
+      const full_name = document.getElementById('reg-official-name').value.trim();
+      const gov_employee_id = document.getElementById('reg-official-govid').value.trim();
+      const phone = document.getElementById('reg-official-phone').value.trim();
+      const email = document.getElementById('reg-official-email').value.trim();
+      const department = document.getElementById('reg-official-dept').value;
+      const designation = document.getElementById('reg-official-desig').value.trim();
+      const password = document.getElementById('reg-official-password').value;
+      const confirmPassword = document.getElementById('reg-official-confirm-password').value;
+
+      if (!full_name || !email || !gov_employee_id || !password) return alert('Please fill in all required fields.');
+      if (password !== confirmPassword) return alert('Passwords do not match.');
+
+      try {
+        const res = await fetch('/api/auth/register-official', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ full_name, email, phone, department, gov_employee_id, designation, password })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          alert(data.message);
+          HYBO.setAuthMode('login', 'official');
+        } else {
+          const err = await res.json();
+          alert(err.detail || 'Official registration failed.');
+        }
+      } catch (e) {
+        alert('Network error: ' + e.message);
+      }
+    }
+  </script>
+
+</body>
+</html>

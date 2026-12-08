@@ -1,0 +1,85 @@
+"""
+HYBO-CityInsideOut: Central Configuration Module
+Loads settings dynamically from environment variables (.env).
+Enables changing Hugging Face and Supabase models/credentials without code changes.
+"""
+
+import os
+from pathlib import Path
+from pydantic import BaseModel
+from dotenv import load_dotenv
+
+# Load .env file from project root
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(dotenv_path=BASE_DIR / ".env")
+
+
+class Settings(BaseModel):
+    # App Information
+    APP_NAME: str = "HYBO-CityInsideOut"
+    APP_VERSION: str = "1.0.0"
+    APP_DESCRIPTION: str = "Telangana Urban Governance AI & Citizen Assistance Engine"
+    APP_HOST: str = os.getenv("APP_HOST", "0.0.0.0")
+    APP_PORT: int = int(os.getenv("APP_PORT", "7860"))
+    APP_ENV: str = os.getenv("APP_ENV", "production")
+
+    # Hugging Face AI Configuration
+    # Model choices can be changed via environment variables
+    HF_TOKEN: str = os.getenv("HF_TOKEN", "")
+    
+    # Default instruction-following LLM (Qwen2.5-72B-Instruct or Llama-3.1-8B-Instruct)
+    # Selected for exceptional multilingual instruction following & factual rigor
+    HF_LLM_MODEL: str = os.getenv("HF_LLM_MODEL", "Qwen/Qwen2.5-72B-Instruct")
+    
+    # Multilingual embedding model supporting English, Telugu, Hindi, Urdu
+    # Default: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (384 dimensions)
+    # Alternatives: BAAI/bge-m3 (1024), intfloat/multilingual-e5-base (768)
+    HF_EMBEDDING_MODEL: str = os.getenv(
+        "HF_EMBEDDING_MODEL", 
+        "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    )
+    
+    # Ollama Local AI Configuration
+    USE_OLLAMA: bool = os.getenv("USE_OLLAMA", "true").lower() == "true"
+    OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+    OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "qwen3:8b")
+
+    # Optional dedicated Hugging Face Inference Endpoint URL
+    HF_INFERENCE_ENDPOINT: str = os.getenv("HF_INFERENCE_ENDPOINT", "")
+    
+    # Supabase Database & Storage Configuration
+    SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
+    SUPABASE_ANON_KEY: str = os.getenv("SUPABASE_ANON_KEY", "")
+    SUPABASE_SERVICE_ROLE_KEY: str = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+    SUPABASE_DB_URL: str = os.getenv("SUPABASE_DB_URL", "")
+    SUPABASE_STORAGE_BUCKET: str = os.getenv("SUPABASE_STORAGE_BUCKET", "hybo-documents")
+
+    # Security & Authentication
+    JWT_SECRET: str = os.getenv("JWT_SECRET", "hybo_telangana_dev_secret_key_9847192837")
+    JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
+    JWT_EXPIRATION_MINUTES: int = int(os.getenv("JWT_EXPIRATION_MINUTES", "1440"))
+    ENABLE_AUDIT_LOGGING: bool = os.getenv("ENABLE_AUDIT_LOGGING", "true").lower() == "true"
+
+    # File Ingestion Limits
+    MAX_FILE_SIZE_MB: int = int(os.getenv("MAX_FILE_SIZE_MB", "25"))
+    ALLOWED_EXTENSIONS: set = {
+        "pdf", "docx", "xlsx", "xls", "csv", "txt", "json", "py", "ipynb", "md"
+    }
+
+    # Storage paths
+    STORAGE_DIR: Path = BASE_DIR / "storage"
+    DATA_DIR: Path = BASE_DIR / "data"
+
+    # Vector & Retrieval Parameters
+    EMBEDDING_DIM: int = 384
+    CHUNK_SIZE: int = 650
+    CHUNK_OVERLAP: int = 100
+    SIMILARITY_THRESHOLD: float = 0.25
+    TOP_K_CHUNKS: int = 5
+
+
+settings = Settings()
+
+# Ensure local directories exist
+settings.STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+settings.DATA_DIR.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,31 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+
+# Local runtime database & uploaded storage artifacts
+data/hybo.db
+data/*.db
+data/*.db-wal
+data/*.db-shm
+*.sqlite
+*.sqlite3
+storage/documents/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

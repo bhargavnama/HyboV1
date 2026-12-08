@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
+  <defs>
+    <!-- Gradients for Gold, Green & Shadows -->
+    <radialGradient id="emblemBg" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="70%" stop-color="#F7FAF9"/>
+      <stop offset="100%" stop-color="#E2EBE5"/>
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="35%" stop-color="#F59E0B"/>
+      <stop offset="70%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+    <linearGradient id="greenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#15803D"/>
+      <stop offset="50%" stop-color="#166534"/>
+      <stop offset="100%" stop-color="#14532D"/>
+    </linearGradient>
+    <filter id="subtleShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.15" flood-color="#0F2D1F"/>
+    </filter>
+  </defs>
+
+  <!-- Outer Ring with Decorative Border -->
+  <circle cx="200" cy="200" r="190" fill="url(#emblemBg)" stroke="url(#goldGrad)" stroke-width="8" filter="url(#subtleShadow)"/>
+  <circle cx="200" cy="200" r="176" fill="none" stroke="#166534" stroke-width="3"/>
+  <circle cx="200" cy="200" r="170" fill="none" stroke="url(#goldGrad)" stroke-width="2" stroke-dasharray="3,3"/>
+  <circle cx="200" cy="200" r="138" fill="none" stroke="#166534" stroke-width="3"/>
+  <circle cx="200" cy="200" r="132" fill="#FFFFFF" stroke="url(#goldGrad)" stroke-width="2"/>
+
+  <!-- Official Ring Text Path -->
+  <path id="textCircleTop" d="M 50,200 A 150,150 0 0,1 350,200" fill="none"/>
+  <path id="textCircleBottom" d="M 350,200 A 150,150 0 0,1 50,200" fill="none"/>
+  
+  <text font-family="'Inter', sans-serif" font-size="15" font-weight="700" fill="#14532D" letter-spacing="2">
+    <textPath href="#textCircleTop" startOffset="50%" text-anchor="middle">
+      GOVERNMENT OF TELANGANA
+    </textPath>
+  </text>
+  <text font-family="'Inter', sans-serif" font-size="14" font-weight="700" fill="#14532D" letter-spacing="1">
+    <textPath href="#textCircleBottom" startOffset="50%" text-anchor="middle">
+      తెలంగాణ ప్రభుత్వం • حکومت تلنگانہ
+    </textPath>
+  </text>
+
+  <!-- Center Decorative Sunray/Aura Pattern -->
+  <g opacity="0.15" stroke="#F59E0B" stroke-width="1.5">
+    <circle cx="200" cy="210" r="105" fill="none"/>
+    <circle cx="200" cy="210" r="75" fill="none"/>
+  </g>
+
+  <!-- KAKATIYA KALA THORANAM (Historic Kakatiya Archway) in Green & Gold -->
+  <g id="kakatiyaArch">
+    <!-- Arch Pillars (Left and Right) -->
+    <rect x="115" y="200" width="14" height="85" rx="3" fill="url(#greenGrad)" stroke="url(#goldGrad)" stroke-width="1.5"/>
+    <rect x="271" y="200" width="14" height="85" rx="3" fill="url(#greenGrad)" stroke="url(#goldGrad)" stroke-width="1.5"/>
+    
+    <!-- Pillar Bases -->
+    <rect x="110" y="280" width="24" height="10" rx="2" fill="url(#goldGrad)"/>
+    <rect x="266" y="280" width="24" height="10" rx="2" fill="url(#goldGrad)"/>
+    
+    <!-- Pillar Caps -->
+    <path d="M 110,200 L 134,200 L 129,190 L 115,190 Z" fill="url(#goldGrad)"/>
+    <path d="M 266,200 L 290,200 L 285,190 L 271,190 Z" fill="url(#goldGrad)"/>
+
+    <!-- Double Arch Curves -->
+    <path d="M 122,192 C 140,118 260,118 278,192" fill="none" stroke="url(#greenGrad)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M 122,192 C 140,118 260,118 278,192" fill="none" stroke="url(#goldGrad)" stroke-width="3" stroke-linecap="round"/>
+    
+    <!-- Outer Arch Crest & Decorative Flourishes -->
+    <path d="M 108,188 C 112,170 125,160 140,158 C 160,135 240,135 260,158 C 275,160 288,170 292,188" 
+          fill="none" stroke="url(#goldGrad)" stroke-width="3"/>
+    
+    <!-- Makara Torana Scroll Ornaments -->
+    <circle cx="114" cy="180" r="7" fill="url(#goldGrad)"/>
+    <circle cx="286" cy="180" r="7" fill="url(#goldGrad)"/>
+    
+    <!-- Center Apex Crest -->
+    <circle cx="200" cy="132" r="9" fill="url(#goldGrad)" stroke="#166534" stroke-width="1.5"/>
+    <polygon points="200,118 206,128 194,128" fill="url(#goldGrad)"/>
+  </g>
+
+  <!-- CHARMINAR (Historic Hyderabad Monument Centered inside Arch) -->
+  <g id="charminar" transform="translate(148, 175)">
+    <!-- Base Platform -->
+    <rect x="0" y="90" width="104" height="18" rx="2" fill="#D97706" stroke="#92400E" stroke-width="1"/>
+    
+    <!-- Main Center Structure -->
+    <rect x="18" y="32" width="68" height="60" fill="#FBBF24" stroke="#B45309" stroke-width="1.5"/>
+    
+    <!-- Four Grand Arches (Main Central Open Archway) -->
+    <path d="M 32,92 L 32,58 C 32,46 72,46 72,58 L 72,92 Z" fill="#FFFFFF" stroke="#92400E" stroke-width="2"/>
+    <path d="M 38,92 L 38,62 C 38,52 66,52 66,62 L 66,92 Z" fill="#166534" opacity="0.15"/>
+
+    <!-- Balcony / Upper Level Arcades -->
+    <rect x="14" y="24" width="76" height="10" rx="1.5" fill="#D97706" stroke="#78350F" stroke-width="1"/>
+    <g fill="#92400E">
+      <circle cx="24" cy="29" r="1.5"/>
+      <circle cx="34" cy="29" r="1.5"/>
+      <circle cx="44" cy="29" r="1.5"/>
+      <circle cx="54" cy="29" r="1.5"/>
+      <circle cx="64" cy="29" r="1.5"/>
+      <circle cx="74" cy="29" r="1.5"/>
+      <circle cx="84" cy="29" r="1.5"/>
+    </g>
+
+    <!-- Upper Gallery -->
+    <rect x="22" y="10" width="60" height="15" fill="#FDE68A" stroke="#B45309" stroke-width="1"/>
+    <!-- Small upper arches -->
+    <path d="M 30,22 C 30,16 38,16 38,22" stroke="#92400E" stroke-width="1" fill="none"/>
+    <path d="M 44,22 C 44,16 52,16 52,22" stroke="#92400E" stroke-width="1" fill="none"/>
+    <path d="M 58,22 C 58,16 66,16 66,22" stroke="#92400E" stroke-width="1" fill="none"/>
+    <path d="M 72,22 C 72,16 80,16 80,22" stroke="#92400E" stroke-width="1" fill="none"/>
+
+    <!-- 4 Minarets (Outer Left, Inner Left, Inner Right, Outer Right) -->
+    <!-- Left Minaret -->
+    <rect x="8" y="12" width="10" height="80" fill="url(#goldGrad)" stroke="#78350F" stroke-width="1"/>
+    <rect x="6" y="38" width="14" height="4" rx="1" fill="#78350F"/>
+    <rect x="6" y="20" width="14" height="4" rx="1" fill="#78350F"/>
+    <!-- Minaret Dome & Finial Left -->
+    <path d="M 8,12 C 8,2 18,2 18,12 Z" fill="#166534" stroke="url(#goldGrad)" stroke-width="1"/>
+    <line x1="13" y1="2" x2="13" y2="-4" stroke="url(#goldGrad)" stroke-width="1.5"/>
+
+    <!-- Right Minaret -->
+    <rect x="86" y="12" width="10" height="80" fill="url(#goldGrad)" stroke="#78350F" stroke-width="1"/>
+    <rect x="84" y="38" width="14" height="4" rx="1" fill="#78350F"/>
+    <rect x="84" y="20" width="14" height="4" rx="1" fill="#78350F"/>
+    <!-- Minaret Dome & Finial Right -->
+    <path d="M 86,12 C 86,2 96,2 96,12 Z" fill="#166534" stroke="url(#goldGrad)" stroke-width="1"/>
+    <line x1="91" y1="2" x2="91" y2="-4" stroke="url(#goldGrad)" stroke-width="1.5"/>
+  </g>
+
+  <!-- ASHOKA LION CAPITAL (At Top Apex of Emblem) -->
+  <g id="ashokaCapital" transform="translate(182, 38)">
+    <!-- Base Abacus with Chakra -->
+    <rect x="4" y="42" width="28" height="7" rx="1.5" fill="url(#goldGrad)" stroke="#78350F" stroke-width="1"/>
+    <circle cx="18" cy="45.5" r="3" fill="#FFFFFF" stroke="#1E3A8A" stroke-width="1"/>
+    
+    <!-- Central Lion (Front Facing) -->
+    <path d="M 12,22 C 10,12 26,12 24,22 C 26,30 24,40 18,42 C 12,40 10,30 12,22 Z" fill="url(#goldGrad)" stroke="#78350F" stroke-width="1"/>
+    <!-- Mane & Ears -->
+    <circle cx="13" cy="18" r="4" fill="#D97706"/>
+    <circle cx="23" cy="18" r="4" fill="#D97706"/>
+    <circle cx="18" cy="17" r="4" fill="url(#goldGrad)"/>
+    <!-- Muzzle -->
+    <polygon points="17,25 19,25 18,27" fill="#78350F"/>
+    
+    <!-- Left Lion (Profile) -->
+    <path d="M 6,24 C 4,16 12,18 13,26 C 12,32 10,38 7,42 Z" fill="url(#goldGrad)" stroke="#78350F" stroke-width="1"/>
+    <!-- Right Lion (Profile) -->
+    <path d="M 30,24 C 32,16 24,18 23,26 C 24,32 26,38 29,42 Z" fill="url(#goldGrad)" stroke="#78350F" stroke-width="1"/>
+  </g>
+
+  <!-- MOTTO: SATYAMEVA JAYATE (Base Inscription) -->
+  <g transform="translate(150, 320)">
+    <rect x="0" y="0" width="100" height="18" rx="4" fill="#FFFFFF" stroke="url(#goldGrad)" stroke-width="1.5"/>
+    <text x="50" y="13" font-family="'Inter', sans-serif" font-size="10.5" font-weight="800" fill="#14532D" text-anchor="middle" letter-spacing="1">
+      సత్యమేవ జయతే
+    </text>
+  </g>
+</svg>

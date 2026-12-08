@@ -1,0 +1,631 @@
+"""
+HYBO-CityInsideOut: Main FastAPI Application Server
+Provides REST APIs for:
+- Role-based RAG orchestration & Telangana scope validation
+- Multi-format file ingestion & Supabase pgvector embedding
+- Secure citizen and government official authentication (with pending verification)
+- Administrative official verification and audit trail logging
+- Static asset serving for the modern web interface (Zero Vercel)
+"""
+
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional, List, Dict, Any
+import httpx
+
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse
+
+from app.config import settings, BASE_DIR
+from app.models import (
+    UserRole, UserStatus, DocAccessLevel,
+    RegisterCitizenRequest, RegisterOfficialRequest, LoginRequest,
+    OTPVerifyRequest, AuthTokenResponse, UserProfileResponse,
+    OfficialVerificationRequest, RAGQueryRequest, RAGQueryResponse,
+    AuditLogEntry, TranslateMessageRequest, TranslateConversationRequest
+)
+from app.auth import (
+    hash_password, verify_password, generate_otp,
+    create_access_token, get_current_user, get_current_user_optional,
+    require_role
+)
+from app.database import db
+from app.ingestion import ingestion_engine
+from app.rag import rag_orchestrator
+from app.audit import record_audit
+from app.translator import translator
+
+
+# Initialize FastAPI App
+app = FastAPI(
+    title=settings.APP_NAME,
+    version=settings.APP_VERSION,
+    description=settings.APP_DESCRIPTION,
+    docs_url="/api/docs",
+    redoc_url="/api/redoc"
+)
+
+# CORS Middleware (Neutral, allowing secure local/deployed origin access)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.middleware("http")
+async def add_cache_control_headers(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/static") or request.url.path == "/":
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+
+# --- SYSTEM & HEALTH ENDPOINTS ---
+
+@app.get("/api/health")
+async def health_check():
+    """Health check for Docker / Hugging Face Spaces readiness probes."""
+    # Check if local Ollama server is responsive
+    ollama_ok = False
+    if settings.USE_OLLAMA:
+        try:
+            async with httpx.AsyncClient(timeout=3.0) as client:
+                r = await client.get(f"{settings.OLLAMA_BASE_URL}/api/tags")
+                ollama_ok = r.status_code == 200
+        except Exception:
+            ollama_ok = False
+
+    return {
+        "status": "healthy",
+        "app": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+        "environment": settings.APP_ENV,
+        "active_llm": f"Ollama {settings.OLLAMA_MODEL}" if (settings.USE_OLLAMA and ollama_ok) else settings.HF_LLM_MODEL,
+        "use_ollama": settings.USE_OLLAMA,
+        "ollama_model": settings.OLLAMA_MODEL,
+        "ollama_connected": ollama_ok,
+        "hf_llm_model": settings.HF_LLM_MODEL,
+        "hf_embedding_model": settings.HF_EMBEDDING_MODEL,
+        "supabase_connected": db.use_supabase,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+
+
+@app.get("/api/admin/system-config")
+async def get_system_config(current_user: Dict[str, Any] = Depends(get_current_user)):
+    """
+    Inspect active Hugging Face model and Supabase runtime configuration.
+    CRITICAL: Secrets (HF_TOKEN, Supabase Service Key) are strictly MASKED.
+    """
+    await require_role(current_user, [UserRole.ADMIN.value, UserRole.OFFICIAL.value])
+
+    return {
+        "hf_llm_model": settings.HF_LLM_MODEL,
+        "hf_embedding_model": settings.HF_EMBEDDING_MODEL,
+        "hf_token_configured": bool(settings.HF_TOKEN),
+        "hf_token_masked": f"{settings.HF_TOKEN[:4]}...{settings.HF_TOKEN[-4:]}" if len(settings.HF_TOKEN) > 8 else "Not set",
+        "hf_inference_endpoint": settings.HF_INFERENCE_ENDPOINT or "Default Serverless Inference / Router",
+        "supabase_configured": db.use_supabase,
+        "supabase_url": settings.SUPABASE_URL or "Local SQLite/Vector Fallback Mode",
+        "supabase_storage_bucket": settings.SUPABASE_STORAGE_BUCKET,
+        "embedding_dimensions": settings.EMBEDDING_DIM,
+        "chunk_size": settings.CHUNK_SIZE,
+        "chunk_overlap": settings.CHUNK_OVERLAP,
+        "supported_file_extensions": sorted(list(settings.ALLOWED_EXTENSIONS))
+    }
+
+
+# --- AUTHENTICATION & OFFICIAL VERIFICATION ---
+
+@app.post("/api/auth/register-citizen", response_model=Dict[str, Any])
+async def register_citizen(req: RegisterCitizenRequest, request: Request):
+    """Register a new citizen account. Auto-generates OTP for verification."""
+    existing = db.get_profile_by_email(req.email)
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="An account with this email already exists."
+        )
+
+    user_id = str(uuid.uuid4())
+    now_str = datetime.now(timezone.utc).isoformat()
+    profile = {
+        "id": user_id,
+        "email": req.email.lower(),
+        "hashed_password": hash_password(req.password),
+        "full_name": req.full_name,
+        "phone": req.phone,
+        "role": UserRole.CITIZEN.value,
+        "department": None,
+        "district": req.district,
+        "gov_employee_id": None,
+        "designation": None,
+        "status": UserStatus.ACTIVE.value,
+        "is_otp_verified": 0,
+        "created_at": now_str,
+        "updated_at": now_str
+    }
+    db.create_profile(profile)
+
+    # Generate registration OTP
+    otp, otp_hash, expires_at = generate_otp()
+    db.save_otp(req.email, otp_hash, expires_at.isoformat(), purpose="registration")
+
+    record_audit(
+        action="REGISTER_CITIZEN",
+        resource_type="USER",
+        user_role=UserRole.CITIZEN.value,
+        user_id=user_id,
+        ip_address=request.client.host if request.client else None,
+        details={"email": req.email, "district": req.district}
+    )
+
+    return {
+        "message": "Citizen registration successful. Please verify using OTP.",
+        "user_id": user_id,
+        "email": req.email,
+        "demo_otp_code": otp  # Exposed for local testing/demo convenience
+    }
+
+
+@app.post("/api/auth/register-official", response_model=Dict[str, Any])
+async def register_official(req: RegisterOfficialRequest, request: Request):
+    """
+    Register a Government Official account.
+    CRITICAL SECURITY RULE:
+    The registration flow does NOT automatically grant official privileges merely because
+    a user enters a government ID!
+    Status is set to 'pending_verification' and requires administrative approval.
+    """
+    existing = db.get_profile_by_email(req.email)
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="An account with this email already exists."
+        )
+
+    user_id = str(uuid.uuid4())
+    now_str = datetime.now(timezone.utc).isoformat()
+    profile = {
+        "id": user_id,
+        "email": req.email.lower(),
+        "hashed_password": hash_password(req.password),
+        "full_name": req.full_name,
+        "phone": req.phone,
+        "role": UserRole.OFFICIAL.value,
+        "department": req.department,
+        "district": req.district,
+        "gov_employee_id": req.gov_employee_id,
+        "designation": req.designation,
+        "status": UserStatus.PENDING_VERIFICATION.value,  # MANDATORY PENDING STATE
+        "is_otp_verified": 0,
+        "created_at": now_str,
+        "updated_at": now_str
+    }
+    db.create_profile(profile)
+
+    otp, otp_hash, expires_at = generate_otp()
+    db.save_otp(req.email, otp_hash, expires_at.isoformat(), purpose="registration")
+
+    record_audit(
+        action="REGISTER_OFFICIAL_PENDING",
+        resource_type="USER",
+        user_role=UserRole.OFFICIAL.value,
+        user_id=user_id,
+        ip_address=request.client.host if request.client else None,
+        details={
+            "email": req.email,
+            "department": req.department,
+            "gov_id": req.gov_employee_id,
+            "status": "pending_verification"
+        }
+    )
+
+    return {
+        "message": "Official account submitted. Status is pending administrative verification. An administrator must verify your credentials before privileged official access is granted.",
+        "user_id": user_id,
+        "email": req.email,
+        "status": UserStatus.PENDING_VERIFICATION.value,
+        "demo_otp_code": otp
+    }
+
+
+@app.post("/api/auth/verify-otp")
+async def verify_otp(req: OTPVerifyRequest):
+    """Verify OTP code for an account."""
+    is_valid = db.verify_otp_entry(req.email, req.otp, req.purpose)
+    if not is_valid:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired OTP code."
+        )
+    return {"message": "OTP verification successful. Account verified."}
+
+
+@app.post("/api/auth/login", response_model=AuthTokenResponse)
+async def login(req: LoginRequest, request: Request):
+    """Authenticate citizen, official, or admin and issue JWT token."""
+    profile = db.get_profile_by_email(req.email)
+    if not profile:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password."
+        )
+
+    if not verify_password(req.password, profile["hashed_password"]):
+        record_audit(
+            action="LOGIN_FAILED",
+            resource_type="USER",
+            user_role=profile["role"],
+            user_id=profile["id"],
+            ip_address=request.client.host if request.client else None,
+            status="FAILED",
+            details={"email": req.email}
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password."
+        )
+
+    token = create_access_token(
+        user_id=profile["id"],
+        email=profile["email"],
+        role=UserRole(profile["role"]),
+        status=UserStatus(profile["status"]),
+        department=profile.get("department"),
+        district=profile.get("district")
+    )
+
+    record_audit(
+        action="LOGIN_SUCCESS",
+        resource_type="USER",
+        user_role=profile["role"],
+        user_id=profile["id"],
+        ip_address=request.client.host if request.client else None,
+        details={"status": profile["status"]}
+    )
+
+    return AuthTokenResponse(
+        access_token=token,
+        token_type="bearer",
+        user_id=profile["id"],
+        email=profile["email"],
+        full_name=profile["full_name"],
+        role=UserRole(profile["role"]),
+        status=UserStatus(profile["status"]),
+        department=profile.get("department"),
+        district=profile.get("district")
+    )
+
+
+@app.get("/api/auth/me", response_model=UserProfileResponse)
+async def get_my_profile(current_user: Dict[str, Any] = Depends(get_current_user)):
+    """Fetch profile of currently authenticated user."""
+    profile = db.get_profile_by_id(current_user["sub"])
+    if not profile:
+        raise HTTPException(status_code=404, detail="User profile not found.")
+    
+    return UserProfileResponse(
+        id=profile["id"],
+        email=profile["email"],
+        full_name=profile["full_name"],
+        phone=profile.get("phone"),
+        role=UserRole(profile["role"]),
+        department=profile.get("department"),
+        district=profile.get("district"),
+        gov_employee_id=profile.get("gov_employee_id"),
+        designation=profile.get("designation"),
+        status=UserStatus(profile["status"]),
+        is_otp_verified=bool(profile.get("is_otp_verified"))
+    )
+
+
+# --- ADMIN: OFFICIAL VERIFICATION QUEUE ---
+
+@app.get("/api/admin/pending-officials")
+async def list_pending_officials(current_user: Dict[str, Any] = Depends(get_current_user)):
+    """Admin-only endpoint: List pending official accounts requiring verification."""
+    await require_role(current_user, [UserRole.ADMIN.value])
+    return db.list_pending_officials()
+
+
+@app.post("/api/admin/verify-official")
+async def verify_official_account(
+    req: OfficialVerificationRequest,
+    request: Request,
+    current_user: Dict[str, Any] = Depends(get_current_user)
+):
+    """
+    Admin-only endpoint: Approve or reject a pending government official account.
+    """
+    await require_role(current_user, [UserRole.ADMIN.value])
+
+    target = db.get_profile_by_id(req.user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Official profile not found.")
+
+    new_status = UserStatus.ACTIVE.value if req.decision.lower() == "approve" else UserStatus.REJECTED.value
+    success = db.update_profile_status(req.user_id, new_status)
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to update official status.")
+
+    record_audit(
+        action=f"OFFICIAL_{req.decision.upper()}",
+        resource_type="USER",
+        user_role=current_user["role"],
+        user_id=current_user["sub"],
+        resource_id=req.user_id,
+        ip_address=request.client.host if request.client else None,
+        details={
+            "target_email": target["email"],
+            "target_gov_id": target.get("gov_employee_id"),
+            "decision": req.decision,
+            "reason": req.rejection_reason
+        }
+    )
+
+    return {
+        "message": f"Official account '{target['email']}' has been {req.decision}d successfully.",
+        "user_id": req.user_id,
+        "new_status": new_status
+    }
+
+
+# --- RAG CHATBOT ENDPOINT ---
+
+@app.post("/api/rag/query", response_model=RAGQueryResponse)
+async def query_rag(
+    req: RAGQueryRequest,
+    user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+):
+    """
+    Role-Aware RAG Chatbot:
+    1. Validates user & active role.
+    2. Performs Telangana Scope check.
+    3. Executes permission-aware vector search on Supabase pgvector / local vector DB.
+    4. Invokes Hugging Face LLM.
+    5. Returns structured answer with source citations, URLs, helplines & location data.
+    """
+    return rag_orchestrator.process_query(req, user)
+
+
+# --- ORIGIN / DATA MANAGEMENT (DOCUMENT INGESTION) ---
+
+@app.post("/api/documents/upload")
+async def upload_and_ingest_document(
+    file: UploadFile = File(...),
+    department: str = Form("General Administration"),
+    district: str = Form("All Telangana"),
+    category: str = Form("Citizen Service"),
+    source: str = Form("Government of Telangana"),
+    source_url: Optional[str] = Form(None),
+    access_level: DocAccessLevel = Form(DocAccessLevel.PUBLIC),
+    required_role: UserRole = Form(UserRole.CITIZEN),
+    request: Request = None,
+    current_user: Dict[str, Any] = Depends(get_current_user)
+):
+    """
+    Origin / Data Management Pipeline:
+    Upload -> Validate -> Supabase Storage -> Extract -> Normalize -> Chunk -> Attach Metadata -> Hugging Face Embeddings -> pgvector -> Index.
+    """
+    # Only ADMIN or verified OFFICIAL can upload documents
+    await require_role(current_user, [UserRole.ADMIN.value, UserRole.OFFICIAL.value])
+
+    # If official, can only upload for their assigned department
+    if current_user["role"] == UserRole.OFFICIAL.value:
+        if current_user.get("department") and department != current_user["department"]:
+            department = current_user["department"]
+
+    result = await ingestion_engine.ingest_uploaded_file(
+        file=file,
+        department=department,
+        district=district,
+        category=category,
+        source=source,
+        source_url=source_url,
+        access_level=access_level,
+        required_role=required_role,
+        uploaded_by_user_id=current_user["sub"]
+    )
+
+    record_audit(
+        action="DOCUMENT_UPLOAD_INGEST",
+        resource_type="DOCUMENT",
+        user_role=current_user["role"],
+        user_id=current_user["sub"],
+        resource_id=result.get("document_id"),
+        ip_address=request.client.host if request and request.client else None,
+        details={
+            "filename": file.filename,
+            "department": department,
+            "access_level": access_level.value,
+            "chunks_count": result.get("chunks_count", 0)
+        }
+    )
+
+    return result
+
+
+@app.get("/api/documents/list")
+async def list_documents(user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)):
+    """List documents filtered strictly by authenticated user's role and department."""
+    user_role = user.get("role", "CITIZEN") if user else "CITIZEN"
+    user_status = user.get("status", "active") if user else "active"
+    user_dept = user.get("department") if user else None
+
+    # Pending official downgraded to Citizen
+    if user_role == UserRole.OFFICIAL.value and user_status == UserStatus.PENDING_VERIFICATION.value:
+        user_role = UserRole.CITIZEN.value
+
+    return db.list_documents(user_role=user_role, user_dept=user_dept)
+
+
+@app.delete("/api/documents/{doc_id}")
+async def delete_document(
+    doc_id: str,
+    request: Request,
+    current_user: Dict[str, Any] = Depends(get_current_user)
+):
+    """Admin-only document deletion."""
+    await require_role(current_user, [UserRole.ADMIN.value])
+    success = db.delete_document(doc_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Document not found.")
+
+    record_audit(
+        action="DOCUMENT_DELETE",
+        resource_type="DOCUMENT",
+        user_role=current_user["role"],
+        user_id=current_user["sub"],
+        resource_id=doc_id,
+        ip_address=request.client.host if request.client else None
+    )
+
+    return {"message": "Document and associated vector chunks deleted successfully."}
+
+
+# --- AUDIT LOGS ---
+
+@app.get("/api/admin/audit-logs", response_model=List[Dict[str, Any]])
+async def get_audit_trail(
+    limit: int = 50,
+    current_user: Dict[str, Any] = Depends(get_current_user)
+):
+    """View system audit logs (ADMIN and authorized OFFICIAL only)."""
+    await require_role(current_user, [UserRole.ADMIN.value, UserRole.OFFICIAL.value])
+    return db.get_audit_logs(limit=limit)
+
+
+# --- TELANGANA CIVIC DATA ---
+
+@app.get("/api/districts")
+async def get_districts():
+    """Returns list of all 33 Telangana districts with complete administrative metadata and helplines."""
+    return db.list_districts()
+
+
+@app.get("/api/districts/{ident}")
+async def get_district_detail(ident: str):
+    """Returns detailed administrative profile of a specific district by name, slug, or ID."""
+    district = db.get_district_by_name_or_id(ident)
+    if not district:
+        raise HTTPException(status_code=404, detail=f"Telangana district '{ident}' not found.")
+    return district
+
+
+@app.get("/api/departments")
+async def get_departments():
+    """Returns list of major Telangana government departments, portals, and emergency contacts."""
+    return db.list_departments()
+
+
+@app.get("/api/portals/directory")
+async def get_portal_directory():
+    """
+    Returns verified Telangana Government Portal Directory.
+    Sourced strictly from the existing state databases (never fabricated).
+    """
+    departments = db.list_departments()
+    districts = db.list_districts()
+    return {
+        "title": "Telangana State Government Portal Directory",
+        "official_state_portal": "https://www.telangana.gov.in",
+        "departments_count": len(departments),
+        "districts_count": len(districts),
+        "departments": departments,
+        "district_portals": [
+            {
+                "district_id": d.get("district_id"),
+                "name": d.get("name"),
+                "headquarters": d.get("headquarters"),
+                "portal_url": d.get("portal_url"),
+                "helpline_number": d.get("helpline_number"),
+                "collector_name": d.get("collector_name"),
+                "collector_email": d.get("collector_email"),
+                "collector_phone": d.get("collector_phone"),
+                "additional_collector_name": d.get("additional_collector_name"),
+                "additional_collector_desig": d.get("additional_collector_desig"),
+                "police_chief_name": d.get("police_chief_name"),
+                "police_chief_desig": d.get("police_chief_desig")
+            }
+            for d in districts
+        ]
+    }
+
+
+# --- MULTILINGUAL TRANSLATION (CANONICAL STORAGE & CACHING) ---
+
+@app.post("/api/chat/translate")
+async def translate_chat_text(req: TranslateMessageRequest):
+    """
+    Translates individual message content preserving entities and caching translation.
+    """
+    translated = translator.translate_text(
+        text=req.text,
+        target_lang=req.target_language,
+        source_lang=req.source_language,
+        message_id=req.message_id
+    )
+    return {
+        "original_text": req.text,
+        "translated_text": translated,
+        "target_language": req.target_language,
+        "message_id": req.message_id
+    }
+
+
+@app.post("/api/chat/translate-conversation")
+async def translate_conversation(req: TranslateConversationRequest):
+    """
+    Translates entire visible conversation when user switches language in chatbot UI.
+    Preserves canonical original content and loads or stores translations in cache.
+    """
+    results = []
+    for msg in req.messages:
+        text_to_translate = msg.original_content or msg.content
+        source_lang = msg.original_language or "en"
+        
+        translated_text = translator.translate_text(
+            text=text_to_translate,
+            target_lang=req.target_language,
+            source_lang=source_lang,
+            message_id=msg.id
+        )
+        results.append({
+            "id": msg.id,
+            "role": msg.role,
+            "content": translated_text,
+            "original_content": text_to_translate,
+            "original_language": source_lang,
+            "language": req.target_language
+        })
+
+    return {
+        "target_language": req.target_language,
+        "translated_messages": results
+    }
+
+
+# --- FRONTEND STATIC MOUNTING (ZERO VERCEL) ---
+
+STATIC_DIR = BASE_DIR / "static"
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/")
+@app.get("/district/{slug}")
+async def serve_index(slug: Optional[str] = None):
+    """Serve modern single-page civic application with deep-link district routing."""
+    index_file = STATIC_DIR / "index.html"
+    if index_file.exists():
+        return FileResponse(str(index_file))
+    return {"message": "HYBO-CityInsideOut API is online. Static frontend not yet compiled."}
+
