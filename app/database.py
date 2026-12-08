@@ -136,6 +136,19 @@ class DatabaseAdapter:
             );
             """)
 
+            # Telangana Transport Department RTO / District Vehicle Codes (TG Series)
+            cursor.execute("""
+            CREATE TABLE IF NOT EXISTS transport_rto_offices (
+                rto_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                rto_code TEXT UNIQUE NOT NULL,
+                district_name TEXT NOT NULL,
+                office_name TEXT NOT NULL,
+                zone TEXT,
+                helpline TEXT,
+                portal_url TEXT
+            );
+            """)
+
             # Documents Metadata (Raw files in Storage, not DB rows)
             cursor.execute("""
             CREATE TABLE IF NOT EXISTS documents (
@@ -281,43 +294,92 @@ class DatabaseAdapter:
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, districts_data)
 
-            # Seed Departments
-            cursor.execute("SELECT COUNT(*) FROM government_departments")
-            if cursor.fetchone()[0] == 0:
-                dept_data = [
-                    ('GHMC', 'Greater Hyderabad Municipal Corporation', 'Municipal Administration', 'https://www.ghmc.gov.in', '040-21111111', 'CC Complex, Tank Bund Road, Hyderabad - 500063'),
-                    ('HMDA', 'Hyderabad Metropolitan Development Authority', 'Urban Development', 'https://www.hmda.gov.in', '040-27003313', 'Swarna Jayanthi Complex, Ameerpet, Hyderabad - 500038'),
-                    ('TSSPDCL', 'Southern Power Distribution Company of Telangana', 'Energy & Electricity', 'https://www.tssspdcl.com', '1912', 'Mint Compound, Hyderabad - 500063'),
-                    ('TSNPDCL', 'Northern Power Distribution Company of Telangana', 'Energy & Electricity', 'https://www.tsnpdcl.in', '1800-425-0028', 'Nakkalagutta, Hanamkonda, Warangal - 506001'),
-                    ('HMWSSB', 'Hyderabad Metropolitan Water Supply & Sewerage Board', 'Water & Sanitation', 'https://www.hyderabadwater.gov.in', '155304', 'Khairatabad, Hyderabad - 500004'),
-                    ('TGSRTC', 'Telangana State Road Transport Corporation', 'Public Transport', 'https://www.tgsrtc.telangana.gov.in', '040-69440000', 'Bus Bhavan, Musheerabad, Hyderabad - 500020'),
-                    ('MEESEVA', 'MeeSeva Citizen Services Portal', 'Citizen Services', 'https://meeseva.telangana.gov.in', '040-48560012', 'ITE&C Dept, D-Block, BRKR Bhavan, Hyderabad - 500022'),
-                    ('DHARANI', 'Dharani Integrated Land Records Management', 'Revenue & Registration', 'https://dharani.telangana.gov.in', '1800-599-4788', 'CCLA Office, Nampally, Hyderabad'),
-                    ('PRAJA_PALANA', 'Praja Palana Public Governance Initiative', 'Welfare & Grievance', 'https://prajapalana.telangana.gov.in', '040-23454071', 'BRKR Bhavan, Hyderabad - 500022')
-                ]
-                cursor.executemany(
-                    "INSERT INTO government_departments (code, name, category, official_portal, toll_free_number, head_office_address) VALUES (?, ?, ?, ?, ?, ?)",
-                    dept_data
-                )
+            # Seed Departments (Idempotent so new departments like TRANSPORT & HMRL are always added)
+            dept_data = [
+                ('GHMC', 'Greater Hyderabad Municipal Corporation', 'Municipal Administration', 'https://www.ghmc.gov.in', '040-21111111', 'CC Complex, Tank Bund Road, Hyderabad - 500063'),
+                ('HMDA', 'Hyderabad Metropolitan Development Authority', 'Urban Development', 'https://www.hmda.gov.in', '040-27003313', 'Swarna Jayanthi Complex, Ameerpet, Hyderabad - 500038'),
+                ('TSSPDCL', 'Southern Power Distribution Company of Telangana', 'Energy & Electricity', 'https://www.tssspdcl.com', '1912', 'Mint Compound, Hyderabad - 500063'),
+                ('TSNPDCL', 'Northern Power Distribution Company of Telangana', 'Energy & Electricity', 'https://www.tsnpdcl.in', '1800-425-0028', 'Nakkalagutta, Hanamkonda, Warangal - 506001'),
+                ('HMWSSB', 'Hyderabad Metropolitan Water Supply & Sewerage Board', 'Water & Sanitation', 'https://www.hyderabadwater.gov.in', '155304', 'Khairatabad, Hyderabad - 500004'),
+                ('TGSRTC', 'Telangana State Road Transport Corporation', 'Public Transport', 'https://www.tgsrtc.telangana.gov.in', '040-69440000', 'Bus Bhavan, Musheerabad, Hyderabad - 500020'),
+                ('TRANSPORT', 'Telangana Transport Department', 'Transport & Road Safety', 'https://transport.telangana.gov.in', '040-23370081', 'Dr. B.R. Ambedkar Transport Bhavan, Khairatabad, Hyderabad - 500082'),
+                ('HMRL', 'Hyderabad Metro Rail Limited', 'Urban Rail & Metro Transit', 'https://hmrl.co.in', '040-23332555', 'Metro Rail Bhavan, Rasoolpura, Begumpet, Hyderabad - 500016'),
+                ('MEESEVA', 'MeeSeva Citizen Services Portal', 'Citizen Services', 'https://meeseva.telangana.gov.in', '040-48560012', 'ITE&C Dept, D-Block, BRKR Bhavan, Hyderabad - 500022'),
+                ('DHARANI', 'Dharani Integrated Land Records Management', 'Revenue & Registration', 'https://dharani.telangana.gov.in', '1800-599-4788', 'CCLA Office, Nampally, Hyderabad'),
+                ('PRAJA_PALANA', 'Praja Palana Public Governance Initiative', 'Welfare & Grievance', 'https://prajapalana.telangana.gov.in', '040-23454071', 'BRKR Bhavan, Hyderabad - 500022')
+            ]
+            cursor.executemany(
+                "INSERT OR IGNORE INTO government_departments (code, name, category, official_portal, toll_free_number, head_office_address) VALUES (?, ?, ?, ?, ?, ?)",
+                dept_data
+            )
+
+            # Seed Telangana Transport Department RTO District Codes (TG-01 to TG-38)
+            rto_data = [
+                ('TG-01', 'Adilabad', 'RTA Adilabad', 'Kaleshwaram Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-02', 'Karimnagar', 'RTA Karimnagar', 'Kaleshwaram Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-03', 'Hanumakonda', 'RTA Hanumakonda (Warangal Urban)', 'Kakatiya Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-04', 'Khammam', 'RTA Khammam', 'Bhadradri Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-05', 'Nalgonda', 'RTA Nalgonda', 'Yadadri Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-06', 'Mahabubnagar', 'RTA Mahabubnagar', 'Jogulamba Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-07', 'Rangareddy', 'RTA Rangareddy (Kondapur / Ibrahimpatnam / Uppal)', 'Charminar Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-08', 'Medchal-Malkajgiri', 'RTA Medchal-Malkajgiri', 'Charminar Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-09', 'Hyderabad', 'RTA Hyderabad Central (Khairatabad)', 'Charminar Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-10', 'Hyderabad', 'RTA Hyderabad North (Secunderabad / Trimulgherry)', 'Charminar Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-11', 'Hyderabad', 'RTA Hyderabad East (Malakpet)', 'Charminar Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-12', 'Hyderabad', 'RTA Hyderabad South (Bandlaguda)', 'Charminar Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-13', 'Hyderabad', 'RTA Hyderabad West (Tolichowki)', 'Charminar Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-14', 'Hyderabad', 'RTA Hyderabad (Reserved Series)', 'Charminar Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-15', 'Sangareddy', 'RTA Sangareddy', 'Basara Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-16', 'Nizamabad', 'RTA Nizamabad', 'Basara Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-17', 'Kamareddy', 'RTA Kamareddy', 'Basara Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-18', 'Nirmal', 'RTA Nirmal', 'Basara Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-19', 'Mancherial', 'RTA Mancherial', 'Kaleshwaram Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-20', 'Kumuram Bheem Asifabad', 'RTA Kumuram Bheem Asifabad', 'Kaleshwaram Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-21', 'Jagtial', 'RTA Jagtial', 'Kaleshwaram Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-22', 'Peddapalli', 'RTA Peddapalli', 'Kaleshwaram Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-23', 'Rajanna Sircilla', 'RTA Rajanna Sircilla', 'Kaleshwaram Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-24', 'Warangal', 'RTA Warangal (Rural)', 'Kakatiya Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-25', 'Jayashankar Bhupalpally', 'RTA Jayashankar Bhupalpally', 'Basara Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-26', 'Mahabubabad', 'RTA Mahabubabad', 'Bhadradri Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-27', 'Jangaon', 'RTA Jangaon', 'Kakatiya Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-28', 'Bhadradri Kothagudem', 'RTA Bhadradri Kothagudem', 'Basara Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-29', 'Suryapet', 'RTA Suryapet', 'Yadadri Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-30', 'Yadadri Bhuvanagiri', 'RTA Yadadri Bhuvanagiri', 'Yadadri Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-31', 'Nagarkurnool', 'RTA Nagarkurnool', 'Jogulamba Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-32', 'Wanaparthy', 'RTA Wanaparthy', 'Jogulamba Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-33', 'Jogulamba Gadwal', 'RTA Jogulamba Gadwal', 'Jogulamba Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-34', 'Vikarabad', 'RTA Vikarabad', 'Charminar Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-35', 'Medak', 'RTA Medak', 'Basara Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-36', 'Siddipet', 'RTA Siddipet', 'Kakatiya Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-37', 'Mulugu', 'RTA Mulugu', 'Kakatiya Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+                ('TG-38', 'Narayanpet', 'RTA Narayanpet', 'Jogulamba Zone', '040-23370081', 'https://transport.telangana.gov.in'),
+            ]
+            cursor.executemany("""
+            INSERT OR REPLACE INTO transport_rto_offices (rto_code, district_name, office_name, zone, helpline, portal_url)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """, rto_data)
 
             # Seed Default Profiles for Verification & Demo
-            cursor.execute("SELECT COUNT(*) FROM profiles")
-            if cursor.fetchone()[0] == 0:
-                now_str = datetime.now(timezone.utc).isoformat()
-                sample_users = [
-                    # Admin
-                    (str(uuid.uuid4()), "admin@hybo.telangana.gov.in", hash_password("Admin@1234"), "Suresh Kumar IAS", "+91-9440001001", "ADMIN", "Information Technology, Electronics & Communications", "Hyderabad", "TG-IAS-081", "Principal Secretary & System Administrator", "active", 1, now_str, now_str),
-                    # Verified Official
-                    (str(uuid.uuid4()), "official.ghmc@telangana.gov.in", hash_password("Official@1234"), "K. Madhavi Rao", "+91-9440002002", "OFFICIAL", "Greater Hyderabad Municipal Corporation", "Hyderabad", "GHMC-EN-4412", "Executive Engineer (Town Planning)", "active", 1, now_str, now_str),
-                    # Pending Official (Demonstrating mandatory admin approval workflow!)
-                    (str(uuid.uuid4()), "pending.engineer@telangana.gov.in", hash_password("Pending@1234"), "R. Naresh Reddy", "+91-9440003003", "OFFICIAL", "Southern Power Distribution Company of Telangana", "Rangareddy", "TSSPDCL-AE-992", "Assistant Engineer (Operations)", "pending_verification", 1, now_str, now_str),
-                    # Citizen
-                    (str(uuid.uuid4()), "citizen.kavitha@gmail.com", hash_password("Citizen@1234"), "Kavitha Reddy", "+91-9848012345", "CITIZEN", None, "Hyderabad", None, None, "active", 1, now_str, now_str)
-                ]
-                cursor.executemany("""
-                INSERT INTO profiles (id, email, hashed_password, full_name, phone, role, department, district, gov_employee_id, designation, status, is_otp_verified, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, sample_users)
+            now_str = datetime.now(timezone.utc).isoformat()
+            default_users = [
+                # Admin
+                (str(uuid.uuid4()), "admin@hybo.telangana.gov.in", hash_password("Admin@1234"), "Suresh Kumar IAS", "+91-9440001001", "ADMIN", "Information Technology, Electronics & Communications", "Hyderabad", "TG-IAS-081", "Principal Secretary & System Administrator", "active", 1, now_str, now_str),
+                # Verified Official (GHMC)
+                (str(uuid.uuid4()), "official.ghmc@telangana.gov.in", hash_password("Official@1234"), "K. Madhavi Rao", "+91-9440002002", "OFFICIAL", "Greater Hyderabad Municipal Corporation", "Hyderabad", "GHMC-EN-4412", "Executive Engineer (Town Planning)", "active", 1, now_str, now_str),
+                # Verified Official (Transportation Department)
+                (str(uuid.uuid4()), "official.transport@telangana.gov.in", hash_password("Transport@1234"), "P. Srinivas Rao", "+91-9440004004", "OFFICIAL", "Telangana Transport Department", "Hyderabad", "TG-RTA-2041", "Regional Transport Officer (RTO)", "active", 1, now_str, now_str),
+                # Pending Official (Demonstrating mandatory admin approval workflow!)
+                (str(uuid.uuid4()), "pending.engineer@telangana.gov.in", hash_password("Pending@1234"), "R. Naresh Reddy", "+91-9440003003", "OFFICIAL", "Southern Power Distribution Company of Telangana", "Rangareddy", "TSSPDCL-AE-992", "Assistant Engineer (Operations)", "pending_verification", 1, now_str, now_str),
+                # Citizen
+                (str(uuid.uuid4()), "citizen.kavitha@gmail.com", hash_password("Citizen@1234"), "Kavitha Reddy", "+91-9848012345", "CITIZEN", None, "Hyderabad", None, None, "active", 1, now_str, now_str)
+            ]
+            for user_row in default_users:
+                cursor.execute("SELECT 1 FROM profiles WHERE lower(email) = lower(?)", (user_row[1],))
+                if not cursor.fetchone():
+                    cursor.execute("""
+                    INSERT INTO profiles (id, email, hashed_password, full_name, phone, role, department, district, gov_employee_id, designation, status, is_otp_verified, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, user_row)
 
             conn.commit()
 
@@ -722,6 +784,19 @@ class DatabaseAdapter:
             cursor.execute("SELECT * FROM government_departments ORDER BY name ASC")
             return [dict(r) for r in cursor.fetchall()]
 
+    def list_rto_offices(self, district: Optional[str] = None) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            if district:
+                clean = district.strip().lower().replace("-", " ")
+                cursor.execute(
+                    "SELECT * FROM transport_rto_offices WHERE LOWER(REPLACE(district_name, '-', ' ')) LIKE ? OR LOWER(rto_code) LIKE ? ORDER BY rto_code ASC",
+                    (f"%{clean}%", f"%{clean}%")
+                )
+            else:
+                cursor.execute("SELECT * FROM transport_rto_offices ORDER BY rto_code ASC")
+            return [dict(r) for r in cursor.fetchall()]
+
     # --- CHAT & TRANSLATION CACHE ---
 
     def get_translation(self, message_id: str, language: str) -> Optional[str]:
@@ -741,6 +816,26 @@ class DatabaseAdapter:
             VALUES (?, ?, ?, ?, ?)
             """, (str(uuid.uuid4()), message_id, language, translated_content, now_str))
             conn.commit()
+
+    def ensure_chat_session(self, session_id: str, user_id: Optional[str] = None,
+                            title: str = "HYBO Assistance") -> str:
+        now_str = datetime.now(timezone.utc).isoformat()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                INSERT OR IGNORE INTO chat_sessions
+                (session_id, user_id, title, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (session_id, user_id, title, now_str, now_str),
+            )
+            cursor.execute(
+                "UPDATE chat_sessions SET updated_at = ? WHERE session_id = ?",
+                (now_str, session_id),
+            )
+            conn.commit()
+        return session_id
 
     def save_chat_message(self, message: Dict[str, Any]):
         with self.get_connection() as conn:

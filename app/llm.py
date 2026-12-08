@@ -18,7 +18,7 @@ Your mission is to provide accurate, verified information regarding Telangana go
 
 CRITICAL OPERATIONAL RULES:
 1. TELANGANA FOCUS:
-   - Your primary domain is Telangana State (Hyderabad, GHMC, HMDA, TSSPDCL, TSNPDCL, HMWSSB, TGSRTC, MeeSeva, Dharani, Praja Palana, 33 districts).
+   - Your primary domain is Telangana State (Hyderabad, GHMC, HMDA, TSSPDCL, TSNPDCL, HMWSSB, TGSRTC, Telangana Transport Department RTA/RTO, HMRL Hyderabad Metro, MeeSeva, Dharani, Praja Palana, 33 districts).
    - If asked about other state governments (e.g., Andhra Pradesh, Maharashtra, Karnataka politics/administration): Politely explain that HYBO focuses strictly on Telangana government services, districts, and schemes.
    - For general factual inquiries not requiring Telangana government data (e.g., "What is the capital of Andhra Pradesh?"): Provide a concise, factual answer without inventing government sources.
 
@@ -84,6 +84,12 @@ class HuggingFaceLLM:
                 helpline = helpline or "155304 (Water Board Helpline)"
             elif "040-21111111" in content or dept == "GHMC":
                 helpline = helpline or "040-21111111 (GHMC Citizen Helpline)"
+            elif "040-23370081" in content or "Telangana Transport" in dept:
+                helpline = helpline or "040-23370081 (Telangana Transport / RTA)"
+            elif "040-69440000" in content or "TGSRTC" in dept or "Road Transport" in dept:
+                helpline = helpline or "040-69440000 (TGSRTC 24/7 Support)"
+            elif "040-23332555" in content or "HMRL" in dept or "Metro" in dept:
+                helpline = helpline or "040-23332555 (Hyderabad Metro Rail)"
             elif "100" in content:
                 helpline = helpline or "100 (Telangana Police Emergency)"
 
@@ -226,15 +232,21 @@ Provide a helpful, well-structured response based strictly on the verified conte
             dist = top_chunk.get("metadata", {}).get("district", "Telangana")
             url = top_chunk.get("metadata", {}).get("source_url", "")
             helpline = top_chunk.get("metadata", {}).get("helpline", "")
+            provenance = top_chunk.get("metadata", {}).get("source", "")
+            source_intro = (
+                f"According to HYBO's source-navigation guide for **{dept}** ({dist}):"
+                if "verify live details with publisher" in provenance.lower()
+                else f"Based on verified records from **{dept}** ({dist}):"
+            )
 
             response_lines = [
-                f"Based on verified records from **{dept}** ({dist}):",
+                source_intro,
                 "",
                 content,
                 ""
             ]
 
-            if helpline or "1912" in content or "155304" in content or "040-21111111" in content:
+            if helpline or "1912" in content or "155304" in content or "040-21111111" in content or "040-23370081" in content or "040-69440000" in content or "040-23332555" in content:
                 response_lines.append("📞 **Official Helpline / Contact:**")
                 if "1912" in content or dept == "TSSPDCL":
                     response_lines.append("- TSSPDCL 24/7 Power Support: `1912`")
@@ -242,6 +254,12 @@ Provide a helpful, well-structured response based strictly on the verified conte
                     response_lines.append("- Water Board Grievance Helpline: `155304`")
                 elif "040-21111111" in content or dept == "GHMC":
                     response_lines.append("- GHMC Citizen Call Center: `040-21111111`")
+                elif "040-23370081" in content or "Telangana Transport" in dept:
+                    response_lines.append("- Telangana Transport Department (RTA): `040-23370081`")
+                elif "040-69440000" in content or "TGSRTC" in dept or "Road Transport" in dept:
+                    response_lines.append("- TGSRTC Customer Care: `040-69440000`")
+                elif "040-23332555" in content or "HMRL" in dept or "Metro" in dept:
+                    response_lines.append("- Hyderabad Metro Rail Helpline: `040-23332555`")
                 elif helpline:
                     response_lines.append(f"- Contact: `{helpline}`")
 

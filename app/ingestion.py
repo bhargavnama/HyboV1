@@ -154,12 +154,11 @@ class IngestionEngine:
             )
 
     def seed_initial_knowledge_base(self):
-        """Pre-populate HYBO with foundational verified Telangana government knowledge."""
+        """Pre-populate HYBO with foundational verified Telangana government knowledge (idempotent per filename)."""
         with db.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) FROM documents")
-            if cursor.fetchone()[0] > 0:
-                return  # Already populated
+            cursor.execute("SELECT filename FROM documents")
+            existing_filenames = {row["filename"] for row in cursor.fetchall()}
 
         # Seed Documents
         seed_docs = [
@@ -315,10 +314,99 @@ Monsoon Flash Flood Vulnerability & High-Alert Nalas:
 4. Internal Official Helpline:
 - Control Room Radio Band 442.15 MHz / Direct Line: 040-29562201 (Official Personnel Only).
 """
+            },
+            {
+                "filename": "Telangana_Transport_RTA_Citizen_Services_Guide.md",
+                "dept": "Telangana Transport Department",
+                "district": "All Telangana",
+                "category": "Citizen Service",
+                "source": "Telangana Transport Department (RTA Commissionerate)",
+                "url": "https://transport.telangana.gov.in",
+                "access": DocAccessLevel.PUBLIC,
+                "role": UserRole.CITIZEN,
+                "content": """
+# Telangana Transport Department (RTA / RTO) Citizen Services Guide
+
+The Telangana Transport Department administers motor vehicle registrations, driving licences, fitness certificates, permits, and road safety enforcement across all 33 districts of Telangana.
+
+Official Portals & Helplines:
+- State Transport Portal (Vehicle Registration, RC, Tax, Fitness, Fancy Numbers, Permits): https://transport.telangana.gov.in
+- Driving Licence & Learner's Licence (Sarathi Parivahan): https://sarathi.parivahan.gov.in
+- Transport Department Helpline (Working days 10:00 AM - 6:00 PM, lunch 2:00 PM - 2:30 PM): 040-23370081, 040-23370083, 040-23370084
+- Head Office: Dr. B.R. Ambedkar Transport Bhavan, Khairatabad, Hyderabad - 500082.
+
+TG Vehicle Registration Series Codes:
+- Telangana officially transitioned vehicle registration series from TS to TG (older TS-registered vehicles remain legally valid).
+- Key RTO Codes: TG-01 Adilabad, TG-02 Karimnagar, TG-03 Hanumakonda (Warangal Urban), TG-04 Khammam, TG-05 Nalgonda, TG-06 Mahabubnagar, TG-07 Rangareddy, TG-08 Medchal-Malkajgiri, TG-09 Hyderabad Central (Khairatabad), TG-10 Hyderabad North (Secunderabad), TG-11 Hyderabad East, TG-12 Hyderabad South, TG-13 Hyderabad West, TG-15 Sangareddy, TG-16 Nizamabad, TG-24 Warangal Rural, TG-28 Bhadradri Kothagudem, TG-36 Siddipet, TG-37 Mulugu, TG-38 Narayanpet.
+
+Key Citizen Services:
+1. Learner's Licence (LL) & Driving Licence (DL): Slot booking, renewal, address change, and International Driving Permit (IDP) via sarathi.parivahan.gov.in.
+2. Vehicle Registration & Transfer of Ownership: Temporary Registration (TR), Permanent Registration (PR), Hypothecation termination, and NOC via transport.telangana.gov.in.
+3. Road Tax & Permits: Quarterly motor vehicle tax payments, Fitness Certificate (FC) renewals, and state/national goods & passenger permits.
+"""
+            },
+            {
+                "filename": "TGSRTC_And_Hyderabad_Metro_Public_Transit_Guide.md",
+                "dept": "Telangana State Road Transport Corporation",
+                "district": "All Telangana",
+                "category": "Citizen Service",
+                "source": "TGSRTC & Hyderabad Metro Rail (HMRL)",
+                "url": "https://www.tgsrtc.telangana.gov.in",
+                "access": DocAccessLevel.PUBLIC,
+                "role": UserRole.CITIZEN,
+                "content": """
+# Telangana Public Transit: TGSRTC Buses & Hyderabad Metro Rail (HMRL)
+
+1. Telangana State Road Transport Corporation (TGSRTC):
+- Official Portal: https://www.tgsrtc.telangana.gov.in
+- 24/7 Customer Support Helpline: 040-69440000
+- Head Office: Bus Bhavan, Musheerabad, Hyderabad - 500020.
+- Mahalakshmi Free Bus Travel Scheme: Free travel for domicile women, girls, and transgender persons in TGSRTC Palle Velugu and Express buses across Telangana upon showing valid domicile/Aadhaar ID.
+- Intercity & Airport Services: Pushpak Airport Liner connecting Rajiv Gandhi International Airport (RGIA) Shamshabad with major Hyderabad hubs; Garuda, Rajadhani, Super Luxury, and Express intercity fleets.
+- Bus Passes: Student bus passes, General Monthly Passes, and T-24 daily city travel passes issued at TGSRTC bus pass counters and online portal.
+
+2. Hyderabad Metro Rail Limited (HMRL / L&T Metro):
+- Regulatory Portal: https://hmrl.co.in | Operations & Ticketing Portal: https://www.ltmetro.com
+- Metro Helpline (6:00 AM - 10:00 PM): 040-23332555 | Alternate Support: 040-23123015
+- Head Office: Metro Rail Bhavan, Rasoolpura, Begumpet, Hyderabad - 500016.
+- Phase I Network (~69 km, 57 stations across 3 corridors):
+  * Corridor I (Red Line): Miyapur to LB Nagar (29 km, 27 stations). Interchanges at Ameerpet (Blue Line) and MGBS (Green Line).
+  * Corridor II (Green Line): JBS Parade Ground to MGBS (11.2 km, 10 stations). Interchanges at Parade Ground (Blue Line) and MGBS (Red Line).
+  * Corridor III (Blue Line): Nagole to Raidurg (29 km, 23 stations). Interchanges at Parade Ground (Green Line) and Ameerpet (Red Line).
+"""
+            },
+            {
+                "filename": "INTERNAL_OFFICIAL_Telangana_Transport_Enforcement_SOP.md",
+                "dept": "Telangana Transport Department",
+                "district": "All Telangana",
+                "category": "Internal Circular",
+                "source": "Telangana Transport Commissionerate - Enforcement Wing",
+                "url": "https://internal.telangana.gov.in/transport/enforcement-sop-2026",
+                "access": DocAccessLevel.OFFICIAL_INTERNAL,
+                "role": UserRole.OFFICIAL,
+                "content": """
+CONFIDENTIAL / OFFICIAL INTERNAL ONLY: Telangana Transport Department Road Safety & Enforcement SOP (RTA-ENF-2026)
+
+Target Audience: Regional Transport Officers (RTOs), Motor Vehicle Inspectors (MVIs), Assistant Motor Vehicle Inspectors (AMVIs).
+Citizens MUST NOT be granted access to this internal operational enforcement circular.
+
+1. Commercial & School Bus Fitness Audit Protocol:
+- Mandatory quarterly brake, speed governor (60 kmph cap for school buses), CCTV, and emergency exit compliance verification by jurisdictional MVIs.
+- Immediate e-challan and permit suspension escalation on the RTA enforcement portal for non-compliant fitness certificates.
+
+2. Border Checkpost & Overload Weighbridge Enforcement:
+- Automated weigh-in-motion alert verification at Adilabad, Kamareddy, Suryapet, and Zaheerabad integrated border checkposts.
+- Coordinate with District Police traffic units during monsoon highway diversions and heavy freight movement restrictions.
+
+3. Internal Transport Control Desk:
+- Transport Enforcement Officer Hotline: 040-23370084 (Internal RTA Extension Only).
+"""
             }
         ]
 
         for item in seed_docs:
+            if item["filename"] in existing_filenames:
+                continue
             raw_content = item["content"].strip().encode("utf-8")
             doc_id = str(uuid.uuid4())
             now_str = datetime.now(timezone.utc).isoformat()
@@ -371,6 +459,107 @@ Monsoon Flash Flood Vulnerability & High-Alert Nalas:
                 })
             db.insert_chunks(chunk_records)
 
+        self.seed_transport_markdown_documents()
+
+    def seed_transport_markdown_documents(self):
+        """Index bundled public transportation references once by filename."""
+        transport_dir = settings.DATA_DIR / "transport"
+        if not transport_dir.exists():
+            return
+
+        with db.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT filename FROM documents")
+            existing_filenames = {row["filename"] for row in cursor.fetchall()}
+
+        sources = {
+            "mahalakshmi_bus_travel.md": (
+                "Telangana State Road Transport Corporation",
+                "Public Transport Scheme",
+                "https://www.tgsrtc.telangana.gov.in",
+            ),
+            "fuel_prices_and_station_finder.md": (
+                "Transportation Intelligence",
+                "Fuel Prices and Stations",
+                "https://ppac.gov.in",
+            ),
+            "transport_services_and_student_passes.md": (
+                "Telangana Transport Department",
+                "Transport Citizen Services",
+                "https://transport.telangana.gov.in",
+            ),
+            "tgsrtc_passes_and_concessions.md": (
+                "Telangana State Road Transport Corporation",
+                "Public Transport Passes",
+                "https://www.tgsrtc.telangana.gov.in",
+            ),
+            "telangana_ev_mobility_policy.md": (
+                "Telangana Transportation",
+                "Electric Mobility Policy",
+                "https://www.telangana.gov.in",
+            ),
+        }
+
+        for path in sorted(transport_dir.glob("*.md")):
+            if path.name in existing_filenames:
+                continue
+            department, category, source_url = sources.get(
+                path.name,
+                ("Telangana Transportation", "Transportation Reference", None),
+            )
+            content = path.read_text(encoding="utf-8")
+            raw_content = content.encode("utf-8")
+            document_id = str(uuid.uuid4())
+            now_str = datetime.now(timezone.utc).isoformat()
+            storage_path = db.store_file(path.name, raw_content)
+            db.create_document({
+                "document_id": document_id,
+                "filename": path.name,
+                "file_type": "md",
+                "department": department,
+                "district": "All Telangana",
+                "category": category,
+                "source": "Official-source reference; verify live details with publisher",
+                "source_url": source_url,
+                "access_level": DocAccessLevel.PUBLIC.value,
+                "required_role": UserRole.CITIZEN.value,
+                "storage_path": storage_path,
+                "file_size_bytes": len(raw_content),
+                "version": "1.0",
+                "processing_status": IngestionStatus.INDEXED.value,
+                "error_message": None,
+                "uploaded_by": None,
+                "uploaded_at": now_str,
+                "updated_at": now_str,
+            })
+
+            chunks = chunk_text(
+                content,
+                chunk_size=settings.CHUNK_SIZE,
+                chunk_overlap=settings.CHUNK_OVERLAP,
+            )
+            records = []
+            for index, chunk in enumerate(chunks):
+                records.append({
+                    "chunk_id": str(uuid.uuid4()),
+                    "document_id": document_id,
+                    "chunk_index": index,
+                    "chunk_content": chunk,
+                    "token_count": len(chunk.split()),
+                    "embedding": embedding_engine.get_embedding(chunk),
+                    "metadata": {
+                        "filename": path.name,
+                        "department": department,
+                        "district": "All Telangana",
+                        "category": category,
+                        "source": "Official-source reference; verify live details with publisher",
+                        "source_url": source_url,
+                        "access_level": DocAccessLevel.PUBLIC.value,
+                        "required_role": UserRole.CITIZEN.value,
+                        "chunk_index": index,
+                    },
+                })
+            db.insert_chunks(records)
 
 ingestion_engine = IngestionEngine()
 # Auto seed knowledge base
