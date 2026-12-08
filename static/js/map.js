@@ -833,6 +833,14 @@ const TelanganaMap = {
                 <strong>Revenue Divisional Office (RDO) & Land Registration</strong>
                 <span>Dharani Integrated Land Records Wing, ${d.headquarters}</span>
               </li>
+              <li>
+                <strong>District Transport Office (RTA / RTO)</strong>
+                <span>Vehicle Registration (${(typeof HYBO !== 'undefined' && HYBO.rtoOffices ? HYBO.rtoOffices.filter(r => r.district_name.toLowerCase() === d.name.toLowerCase()).map(r => r.rto_code).join(', ') : '') || 'TG Series'}) & Driving Licences • 📞 040-23370081</span>
+              </li>
+              <li>
+                <strong>TGSRTC District Bus Depot & Public Transit</strong>
+                <span>Palle Velugu, Express & Mahalakshmi Free Bus Operations • 📞 040-69440000</span>
+              </li>
             </ul>
           </div>
 

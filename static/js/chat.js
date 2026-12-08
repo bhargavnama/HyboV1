@@ -12,6 +12,7 @@ const ChatModule = {
   currentLanguage: 'en',
   isBusy: false,
   messages: [], // Canonical conversational store: [{ id, role, content, original_content, original_language, ... }]
+  sessionId: sessionStorage.getItem('hybo_chat_session') || null,
 
   init() {
     this.setupUI();
@@ -108,7 +109,7 @@ const ChatModule = {
   },
 
   renderWelcomeMessage() {
-    const initialText = "Namaskaram! I am HYBO, your Telangana Urban & Citizen AI Assistant. I can help you with Telangana welfare schemes, GHMC municipal procedures, TSSPDCL electricity resolution, HMWSSB water tanker booking, 33 districts helplines, and government SOPs.";
+    const initialText = "Namaskaram! I am HYBO, your Telangana Urban, Transport & Citizen AI Assistant. I can help with TGSRTC, Hyderabad Metro, RTA/SARATHI, fuel-price source availability, EV stations, route planning, transport policy, districts, welfare, and government services.";
     
     const welcomeMsg = {
       id: "welcome-msg",
@@ -167,7 +168,12 @@ const ChatModule = {
         headers: headers,
         body: JSON.stringify({
           query: query,
-          language: this.currentLanguage
+          language: this.currentLanguage,
+          session_id: this.sessionId,
+          latitude: typeof TransportationMap !== 'undefined' && TransportationMap.selectedCoordinates
+            ? TransportationMap.selectedCoordinates.latitude : null,
+          longitude: typeof TransportationMap !== 'undefined' && TransportationMap.selectedCoordinates
+            ? TransportationMap.selectedCoordinates.longitude : null
         })
       });
 
@@ -175,6 +181,10 @@ const ChatModule = {
 
       if (res.ok) {
         const data = await res.json();
+        if (data.session_id) {
+          this.sessionId = data.session_id;
+          sessionStorage.setItem('hybo_chat_session', data.session_id);
+        }
         const botMsgId = "bot-" + Date.now() + "-" + Math.random().toString(36).substr(2, 5);
         
         const botMsg = {
@@ -192,6 +202,14 @@ const ChatModule = {
 
         this.messages.push(botMsg);
         this.reRenderAllMessages();
+        if (
+          typeof TransportationMap !== 'undefined'
+          && TransportationMap.selectedCoordinates
+          && data.transport_data
+          && /(nearest|nearby|closest).*(pump|petrol|fuel|station)|(pump|petrol station|fuel station).*(near me|nearby)/i.test(query)
+        ) {
+          TransportationMap.showFuelStations(data.transport_data);
+        }
       } else {
         const err = await res.json();
         this.appendErrorMessage(err.detail || 'Failed to retrieve response.');
