@@ -103,6 +103,18 @@ CREATE TABLE IF NOT EXISTS public.government_departments (
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- 6B. TELANGANA TRANSPORT DEPARTMENT RTO DISTRICT CODES (TG SERIES)
+CREATE TABLE IF NOT EXISTS public.transport_rto_offices (
+    rto_id SERIAL PRIMARY KEY,
+    rto_code TEXT UNIQUE NOT NULL,
+    district_name TEXT NOT NULL,
+    office_name TEXT NOT NULL,
+    zone TEXT,
+    helpline TEXT,
+    portal_url TEXT,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 -- 7. DOCUMENTS METADATA TABLE
 -- Original files are stored in Supabase Storage bucket 'hybo-documents', NOT in postgres rows!
 CREATE TABLE IF NOT EXISTS public.documents (
