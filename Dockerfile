@@ -7,6 +7,7 @@ FROM python:3.11-slim
 # Prevent Python from writing .pyc files and enable unbuffered logging
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    HYBO_DATA_DIR=/var/lib/hybo \
     PORT=7860 \
     HOME=/home/user
 
@@ -32,8 +33,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 COPY . .
 
 # Ensure proper permissions for non-root user
-RUN mkdir -p /app/storage /app/data && \
-    chown -R user:user /app
+RUN mkdir -p /app/storage /var/lib/hybo && \
+    chown -R user:user /app /var/lib/hybo
 
 USER user
 

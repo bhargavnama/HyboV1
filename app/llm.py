@@ -11,7 +11,7 @@ from typing import List, Dict, Any, Optional
 import httpx
 
 from app.config import settings
-from app.models import SourceCitation, StructuredServiceCard, RAGQueryResponse
+from app.models import SourceCitation, StructuredServiceCard, RAGQueryResponse, WaterDetails, ElectricityDetails, RoadDetails, StreetlightDetails, GarbageDetails, DrainageDetails
 
 SYSTEM_PROMPT = """You are HYBO (CityInsideOut), the intelligent AI Assistant for the State of Telangana, India.
 Your mission is to provide accurate, verified information regarding Telangana government services, departments, 33 districts, welfare schemes, municipal infrastructure, and citizen procedures.
@@ -42,6 +42,49 @@ class HuggingFaceLLM:
         self.model_name = settings.HF_LLM_MODEL
         self.api_token = settings.HF_TOKEN
         self.endpoint_url = settings.HF_INFERENCE_ENDPOINT or f"https://api-inference.huggingface.co/models/{self.model_name}"
+
+    def suggest_complaint_details(self, observations: WaterDetails | ElectricityDetails | RoadDetails | StreetlightDetails | GarbageDetails | DrainageDetails):
+        """Only normalized observation labels and bounded timing reach either provider."""
+        schema = type(observations)
+        resource = {
+            WaterDetails: "water supply", ElectricityDetails: "electricity",
+            RoadDetails: "road defect", StreetlightDetails: "public streetlight",
+            GarbageDetails: "municipal garbage", DrainageDetails: "drainage and sewerage",
+        }[schema]
+        prompt = (f"Rewrite these {resource} observations as a short first-person complaint. "
+                  "Return only JSON with issue_type, summary, symptoms and timing. Keep the same issue "
+                  "and timing. Quality concerns are observations, never confirmed contamination. "
+                  "Do not add a cause, authority, location or facts. Observations: "
+                  + observations.model_dump_json())
+        try:
+            with httpx.Client(timeout=8) as client:
+                if settings.USE_OLLAMA:
+                    response = client.post(settings.OLLAMA_BASE_URL.rstrip("/") + "/api/chat", json={
+                        "model": settings.OLLAMA_MODEL, "stream": False,
+                        "format": schema.model_json_schema(),
+                        "messages": [{"role": "user", "content": prompt}],
+                    })
+                    response.raise_for_status()
+                    raw = response.json()["message"]["content"]
+                elif self.api_token:
+                    response = client.post(self.endpoint_url, headers={"Authorization": f"Bearer {self.api_token}"},
+                                           json={"inputs": prompt, "parameters": {"max_new_tokens": 250,
+                                                                                 "return_full_text": False}})
+                    response.raise_for_status()
+                    data = response.json()
+                    raw = (data[0] if isinstance(data, list) else data)["generated_text"]
+                else:
+                    return None
+            result = schema.model_validate_json(raw)
+            if result.issue_type != observations.issue_type or not result.summary or not result.symptoms:
+                return None
+            result.timing = observations.timing
+            if result.issue_type == "quality":
+                # Retain observation-only language even if a model claims a diagnosis.
+                result.summary, result.symptoms = observations.summary, observations.symptoms
+            return result
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+            return None
 
     def generate_rag_response(
         self,

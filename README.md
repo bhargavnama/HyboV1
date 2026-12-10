@@ -141,6 +141,8 @@ The Origin / Data Management portal supports:
 
 ## 🚀 Quickstart & Verification
 
+For disposable local verification, set `APP_ENV=local` and `ENABLE_DEMO=true` before starting Hybo. Production requires a private, randomly generated `JWT_SECRET` of at least 32 bytes. New production registrations require an OTP delivery integration. Existing verified accounts can sign in. Run the verification suites in a disposable copy.
+
 ### 1. Run Verification Test Suite
 ```bash
 py -3.11 verify_hybo.py

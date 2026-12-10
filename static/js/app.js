@@ -9,13 +9,16 @@ const HYBO = {
   districts: [],
   departments: [],
   currentLanguage: 'en',
+  authVersion: 0,
   activeAuthTab: 'login', // 'login' | 'register'
   activeAuthRole: 'citizen', // 'citizen' | 'official'
   portalDirectoryData: null,
 
   init() {
+    CivicConnect.init();
     this.setupEventListeners();
     this.restoreSession();
+    this.loadAuthOptions();
     this.loadDistricts();
     this.loadDepartments();
     this.loadPortalDirectoryData();
@@ -50,6 +53,24 @@ const HYBO = {
         const tabTarget = btn.getAttribute('data-tab');
         this.switchTab(tabTarget);
       });
+    });
+
+    window.addEventListener('storage', (event) => {
+      if (event.storageArea !== localStorage || (event.key !== 'hybo_token' && event.key !== null)) return;
+      ++this.authVersion;
+      this.token = localStorage.getItem('hybo_token');
+      this.currentUser = null;
+      this.updateUserUI(null);
+      this.restoreSession();
+    });
+
+    window.addEventListener('pageshow', event => {
+      if (!event.persisted || this.token === localStorage.getItem('hybo_token')) return;
+      ++this.authVersion;
+      this.token = localStorage.getItem('hybo_token');
+      this.currentUser = null;
+      this.updateUserUI(null);
+      this.restoreSession();
     });
 
     // District Search Filter in Directory Table
@@ -99,7 +120,9 @@ const HYBO = {
     if (activePane) activePane.classList.add('active');
 
     // Trigger tab-specific loaders
-    if (tabId === 'admin' && typeof AdminModule !== 'undefined') {
+    if (tabId === 'civicconnect') {
+      CivicConnect.reload();
+    } else if (tabId === 'admin' && typeof AdminModule !== 'undefined') {
       AdminModule.loadPendingOfficials();
       AdminModule.loadAuditLogs();
       AdminModule.loadSystemConfig();
@@ -114,15 +137,17 @@ const HYBO = {
       this.updateUserUI(null);
       return;
     }
+    const token = this.token;
     try {
       const res = await fetch('/api/auth/me', {
         headers: { 'Authorization': `Bearer ${this.token}` }
       });
       if (res.ok) {
         const user = await res.json();
+        if (token !== this.token) return;
         this.currentUser = user;
         this.updateUserUI(user);
-      } else {
+      } else if (token === this.token) {
         this.logout();
       }
     } catch (e) {
@@ -131,6 +156,12 @@ const HYBO = {
   },
 
   updateUserUI(user) {
+    CivicConnect.syncSession();
+    if (this.returnToCivic && user?.role === 'CITIZEN' && user.status === 'active') {
+      this.switchTab('civicconnect');
+      if (this.pendingDistrict) CivicConnect.useDistrict(this.pendingDistrict);
+      this.pendingDistrict = null;
+    }
     const roleBadge = document.getElementById('current-user-role-badge');
     const authActionBtn = document.getElementById('auth-action-btn');
     const roleSelect = document.getElementById('quick-role-select');
@@ -154,53 +185,55 @@ const HYBO = {
       roleBadge.className = 'pill-badge role';
       authActionBtn.textContent = 'Sign In / Register';
       authActionBtn.onclick = () => this.openAuthModal('login');
-      if (roleSelect) roleSelect.value = 'citizen';
+      if (roleSelect) roleSelect.value = '';
     }
   },
 
-  async quickLoginAs(roleKey) {
-    const credentials = {
-      'admin': { email: 'admin@hybo.telangana.gov.in', password: 'Admin@1234' },
-      'official_verified': { email: 'official.ghmc@telangana.gov.in', password: 'Official@1234' },
-      'official_pending': { email: 'pending.engineer@telangana.gov.in', password: 'Pending@1234' },
-      'citizen': { email: 'citizen.kavitha@gmail.com', password: 'Citizen@1234' }
-    };
+  async loadAuthOptions() {
+    try {
+      const res = await fetch('/api/auth/options', {cache: 'no-store'});
+      if (!res.ok) return;
+      this.demoAccounts = (await res.json()).demo_accounts;
+      document.getElementById('quick-role-select').classList.toggle('hidden', !this.demoAccounts?.citizen);
+    } catch {
+      // The ordinary sign-in form works without demo shortcuts.
+    }
+  },
 
-    const cred = credentials[roleKey];
-    if (!cred) return;
+  quickLoginAs(roleKey) {
+    const account = this.demoAccounts?.[roleKey];
+    if (account) this.signIn(account.email, account.password);
+  },
 
+  async signIn(email, password) {
+    if (!email || !password) {
+      this.showToast('Enter your email and password.', 'error');
+      return;
+    }
+    const version = ++this.authVersion;
     try {
       const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(cred)
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({email, password})
       });
-      if (res.ok) {
-        const data = await res.json();
-        this.token = data.access_token;
-        localStorage.setItem('hybo_token', data.access_token);
-        this.currentUser = {
-          id: data.user_id,
-          email: data.email,
-          full_name: data.full_name,
-          role: data.role,
-          status: data.status,
-          department: data.department
-        };
-        this.updateUserUI(this.currentUser);
-        this.closeAuthModal();
-        this.showToast(`Switched account to: ${data.full_name} (${data.role})`);
-        
-        if (typeof AdminModule !== 'undefined') {
-          AdminModule.loadDocuments();
-        }
-      }
-    } catch (e) {
-      this.showToast('Login failed: ' + e.message, 'error');
+      const data = await res.json();
+      if (version !== this.authVersion) return;
+      if (!res.ok) throw new Error(data.detail || 'Sign-in failed.');
+      this.token = data.access_token;
+      localStorage.setItem('hybo_token', this.token);
+      this.currentUser = {id: data.user_id, email: data.email, full_name: data.full_name,
+        role: data.role, status: data.status, department: data.department};
+      this.updateUserUI(this.currentUser);
+      this.closeAuthModal();
+      this.showToast('Signed in as ' + data.full_name + '.');
+      if (typeof AdminModule !== 'undefined') AdminModule.loadDocuments();
+    } catch (error) {
+      if (version === this.authVersion) this.showToast(error.message, 'error');
     }
   },
 
   logout() {
+    this.closeAuthModal();
     this.token = null;
     this.currentUser = null;
     localStorage.removeItem('hybo_token');
@@ -212,7 +245,20 @@ const HYBO = {
   // ANIMATED AUTHENTICATION INTERACTION (MAP-LEFT / AUTH-RIGHT & BACKDROP BLUR)
   // ==============================================================================
 
+  reportInDistrict(name) {
+    TelanganaMap.closeDistrictPage();
+    this.switchTab('civicconnect');
+    if (this.currentUser?.role === 'CITIZEN' && this.currentUser.status === 'active') {
+      CivicConnect.useDistrict(name);
+    } else if (!this.currentUser) {
+      this.openAuthModal('login', 'citizen');
+      this.pendingDistrict = name;
+    }
+  },
+
   openAuthModal(initialTab = 'login', initialRole = 'citizen') {
+    this.returnToCivic = document.getElementById('tab-civicconnect').classList.contains('active');
+    this.switchTab('citizen');
     // If viewing a district page, return to home map first
     if (typeof TelanganaMap !== 'undefined' && document.getElementById('district-page-view')?.style.display === 'block') {
       TelanganaMap.closeDistrictPage();
@@ -233,6 +279,12 @@ const HYBO = {
   },
 
   closeAuthModal() {
+    ++this.authVersion;
+    for (const role of ['citizen', 'official']) {
+      document.getElementById('login-' + role + '-pass').value = '';
+    }
+    this.pendingDistrict = null;
+    this.returnToCivic = false;
     const stageSection = document.getElementById('map-auth-stage-section');
     const backdrop = document.getElementById('stage-backdrop-overlay');
     const stageContainer = document.getElementById('stage-container');
@@ -243,6 +295,7 @@ const HYBO = {
   },
 
   setAuthMode(tab, role) {
+    ++this.authVersion;
     this.activeAuthTab = tab;
     this.activeAuthRole = role;
 
@@ -362,6 +415,7 @@ const HYBO = {
       if (res.ok) {
         this.districts = await res.json();
         this.renderDistricts(this.districts);
+        document.getElementById('civic-district-names').replaceChildren(...this.districts.map(d => new Option(d.name)));
       }
     } catch (e) {
       console.warn("Districts load failed:", e);
@@ -465,7 +519,7 @@ const HYBO = {
     const toast = document.createElement('div');
     toast.className = `toast ${type === 'error' ? 'toast-error' : ''}`;
     const icon = type === 'error' ? '⚠️' : '✅';
-    toast.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+    toast.textContent = icon + ' ' + message;
     container.appendChild(toast);
     setTimeout(() => {
       toast.style.opacity = '0';

@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   hybo-app:
     build:
@@ -12,11 +10,12 @@ services:
     env_file:
       - .env
     environment:
+      - HYBO_DATA_DIR=/var/lib/hybo
       - APP_PORT=7860
       - APP_HOST=0.0.0.0
     volumes:
-      - ./data:/app/data
-      - ./storage:/app/storage
+      - ${HYBO_DATA_PATH:-./data}:/var/lib/hybo
+      - ${HYBO_STORAGE_PATH:-./storage}:/app/storage
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:7860/api/health"]
       interval: 30s

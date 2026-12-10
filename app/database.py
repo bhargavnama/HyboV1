@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 import httpx
 
-from app.config import settings
+from app.config import DEMO_ACCOUNTS, settings
 from app.models import UserRole, UserStatus, DocAccessLevel, IngestionStatus
 
 DB_PATH = settings.DATA_DIR / "hybo.db"
@@ -37,6 +37,8 @@ class DatabaseAdapter:
         with self.get_connection() as conn:
             cursor = conn.cursor()
             
+            cursor.execute("BEGIN IMMEDIATE")
+
             # Profiles
             cursor.execute("""
             CREATE TABLE IF NOT EXISTS profiles (
@@ -56,6 +58,33 @@ class DatabaseAdapter:
                 updated_at TEXT NOT NULL
             );
             """)
+
+            cursor.execute("""
+            CREATE TABLE IF NOT EXISTS civicconnect_complaints (
+                id TEXT PRIMARY KEY NOT NULL,
+                owner_profile_id TEXT NOT NULL REFERENCES profiles(id),
+                description TEXT NOT NULL,
+                locality TEXT,
+                city TEXT,
+                state TEXT,
+                status TEXT NOT NULL DEFAULT 'draft' CHECK (status = 'draft'),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """)
+            cursor.execute("""
+            CREATE INDEX IF NOT EXISTS civicconnect_owner_updated
+            ON civicconnect_complaints (owner_profile_id, updated_at DESC, id)
+            """)
+
+            columns = {row[1] for row in cursor.execute("PRAGMA table_info(civicconnect_complaints)")}
+            for column in (
+                "district_context", "water_json", "water_reviewed_at", "electricity_json", "electricity_reviewed_at",
+                "roads_json", "roads_reviewed_at", "streetlights_json", "streetlights_reviewed_at",
+                "garbage_json", "garbage_reviewed_at", "drainage_json", "drainage_reviewed_at",
+            ):
+                if column not in columns:
+                    cursor.execute(f"ALTER TABLE civicconnect_complaints ADD COLUMN {column} TEXT")
 
             # OTP verifications
             cursor.execute("""
@@ -302,17 +331,17 @@ class DatabaseAdapter:
 
             # Seed Default Profiles for Verification & Demo
             cursor.execute("SELECT COUNT(*) FROM profiles")
-            if cursor.fetchone()[0] == 0:
+            if settings.demo_enabled and cursor.fetchone()[0] == 0:
                 now_str = datetime.now(timezone.utc).isoformat()
                 sample_users = [
                     # Admin
-                    (str(uuid.uuid4()), "admin@hybo.telangana.gov.in", hash_password("Admin@1234"), "Suresh Kumar IAS", "+91-9440001001", "ADMIN", "Information Technology, Electronics & Communications", "Hyderabad", "TG-IAS-081", "Principal Secretary & System Administrator", "active", 1, now_str, now_str),
+                    (str(uuid.uuid4()), DEMO_ACCOUNTS["admin"]["email"], hash_password(DEMO_ACCOUNTS["admin"]["password"]), "Suresh Kumar IAS", "+91-9440001001", "ADMIN", "Information Technology, Electronics & Communications", "Hyderabad", "TG-IAS-081", "Principal Secretary & System Administrator", "active", 1, now_str, now_str),
                     # Verified Official
-                    (str(uuid.uuid4()), "official.ghmc@telangana.gov.in", hash_password("Official@1234"), "K. Madhavi Rao", "+91-9440002002", "OFFICIAL", "Greater Hyderabad Municipal Corporation", "Hyderabad", "GHMC-EN-4412", "Executive Engineer (Town Planning)", "active", 1, now_str, now_str),
+                    (str(uuid.uuid4()), DEMO_ACCOUNTS["official_verified"]["email"], hash_password(DEMO_ACCOUNTS["official_verified"]["password"]), "K. Madhavi Rao", "+91-9440002002", "OFFICIAL", "Greater Hyderabad Municipal Corporation", "Hyderabad", "GHMC-EN-4412", "Executive Engineer (Town Planning)", "active", 1, now_str, now_str),
                     # Pending Official (Demonstrating mandatory admin approval workflow!)
-                    (str(uuid.uuid4()), "pending.engineer@telangana.gov.in", hash_password("Pending@1234"), "R. Naresh Reddy", "+91-9440003003", "OFFICIAL", "Southern Power Distribution Company of Telangana", "Rangareddy", "TSSPDCL-AE-992", "Assistant Engineer (Operations)", "pending_verification", 1, now_str, now_str),
+                    (str(uuid.uuid4()), DEMO_ACCOUNTS["official_pending"]["email"], hash_password(DEMO_ACCOUNTS["official_pending"]["password"]), "R. Naresh Reddy", "+91-9440003003", "OFFICIAL", "Southern Power Distribution Company of Telangana", "Rangareddy", "TSSPDCL-AE-992", "Assistant Engineer (Operations)", "pending_verification", 1, now_str, now_str),
                     # Citizen
-                    (str(uuid.uuid4()), "citizen.kavitha@gmail.com", hash_password("Citizen@1234"), "Kavitha Reddy", "+91-9848012345", "CITIZEN", None, "Hyderabad", None, None, "active", 1, now_str, now_str)
+                    (str(uuid.uuid4()), DEMO_ACCOUNTS["citizen"]["email"], hash_password(DEMO_ACCOUNTS["citizen"]["password"]), "Kavitha Reddy", "+91-9848012345", "CITIZEN", None, "Hyderabad", None, None, "active", 1, now_str, now_str)
                 ]
                 cursor.executemany("""
                 INSERT INTO profiles (id, email, hashed_password, full_name, phone, role, department, district, gov_employee_id, designation, status, is_otp_verified, created_at, updated_at)

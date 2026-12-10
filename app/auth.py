@@ -10,7 +10,7 @@ Features:
 
 import os
 import time
-import random
+import secrets
 import hashlib
 import hmac
 from datetime import datetime, timedelta, timezone
@@ -19,7 +19,7 @@ import jwt
 from fastapi import HTTPException, Security, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
-from app.config import settings
+from app.config import DEMO_EMAILS, settings
 from app.models import UserRole, UserStatus
 
 security_bearer = HTTPBearer(auto_error=False)
@@ -54,7 +54,7 @@ def generate_otp() -> Tuple[str, str, datetime]:
     """
     Generate a 6-digit cryptographic OTP, its hash, and an expiration timestamp (10 mins).
     """
-    otp = f"{random.randint(100000, 999999)}"
+    otp = str(100000 + secrets.randbelow(900000))
     salt = os.urandom(8).hex()
     otp_hash = f"{salt}:{hashlib.sha256((salt + otp).encode('utf-8')).hexdigest()}"
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
@@ -90,6 +90,7 @@ def create_access_token(
     
     payload = {
         "sub": user_id,
+        "demo": settings.demo_enabled,
         "email": email,
         "role": role.value if hasattr(role, "value") else str(role),
         "status": status.value if hasattr(status, "value") else str(status),
@@ -112,6 +113,12 @@ def decode_access_token(token: str) -> Dict[str, Any]:
             algorithms=[settings.JWT_ALGORITHM],
             issuer="HYBO-CityInsideOut"
         )
+        if not settings.demo_enabled:
+            from app.database import db
+            profile = db.get_profile_by_id(payload.get("sub"))
+            if (payload.get("demo") or not profile or not profile["is_otp_verified"]
+                    or profile["email"].casefold() in DEMO_EMAILS):
+                raise jwt.InvalidTokenError("Sign-in is unavailable for this profile")
         return payload
     except jwt.ExpiredSignatureError:
         raise HTTPException(

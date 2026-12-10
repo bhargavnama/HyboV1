@@ -1710,3 +1710,53 @@ main.app-main {
   from { transform: translateX(40px); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
 }
+
+/* CivicConnect draft workspace */
+nav.app-nav { overflow-x: auto; }
+#civic-gate, .civic-grid { margin-top: 1rem; }
+.civic-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; }
+#civic-fields { border: 0; min-width: 0; }
+#civic-fields legend { font-family: var(--font-heading); font-weight: 700; margin-bottom: 0.75rem; }
+#civic-description { resize: vertical; }
+#civic-preview p { white-space: pre-wrap; overflow-wrap: anywhere; }
+#civic-message { margin-top: 0.75rem; }
+#civic-list { list-style: none; display: grid; gap: 0.5rem; }
+#civic-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0.75rem 1rem; background: white; border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+#civic-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#civic-list button { flex-shrink: 0; }
+
+#civic-review-fields { border: 0; min-width: 0; }
+#civic-handoff { border-top: 1px solid var(--border-color); margin-top: 1rem; padding-top: 1rem; }
+#civic-structured button { margin: 0.35rem 0; }
+#civic-approve:disabled { opacity: 0.55; cursor: default; }
+
+#civic-hazard-control { margin-bottom: 0.75rem; }
+
+#civic-category { margin-top: 0.5rem; }
+#civic-category-hint:empty { display: none; }
+.civic-grid > * { min-width: 0; }
+
+@media (max-width: 760px) {
+  header.app-header {
+    position: static;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+  }
+  .header-badges, .header-actions { flex-wrap: wrap; max-width: 100%; }
+  .header-badges .hf, .header-badges .supabase { display: none; }
+  nav.app-nav { padding: 0 1rem; }
+  .nav-tab-btn { flex-shrink: 0; }
+  main.app-main { padding: 1rem 1rem 4rem; }
+  .stage-container.state-auth-active .stage-auth-column { order: -1; }
+  .stage-map-column, .stage-auth-column { min-width: 0; }
+  .district-helpline-banner, .news-updates-strip, .section-header { flex-wrap: wrap; }
+  .district-sections-grid { grid-template-columns: minmax(0, 1fr); }
+  .district-card-section { overflow-wrap: anywhere; }
+  .floating-chat-container { max-width: calc(100vw - 2rem); }
+}

@@ -5,6 +5,7 @@ Enables changing Hugging Face and Supabase models/credentials without code chang
 """
 
 import os
+import secrets
 from pathlib import Path
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -12,6 +13,20 @@ from dotenv import load_dotenv
 # Load .env file from project root
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(dotenv_path=BASE_DIR / ".env")
+
+
+# Reserved identities from the original local demo, including existing SQLite volumes.
+DEMO_ACCOUNTS = {
+    "admin": {"email": "admin@hybo.telangana.gov.in", "password": "Admin@1234"},
+    "official_verified": {"email": "official.ghmc@telangana.gov.in", "password": "Official@1234"},
+    "official_pending": {"email": "pending.engineer@telangana.gov.in", "password": "Pending@1234"},
+    "citizen": {"email": "citizen.kavitha@gmail.com", "password": "Citizen@1234"},
+}
+DEMO_EMAILS = frozenset(account["email"] for account in DEMO_ACCOUNTS.values())
+LEGACY_SIGNING_KEYS = {
+    "hybo_telangana_dev_secret_key_9847192837",
+    "hybo_telangana_super_secret_jwt_key_2026_change_in_production",
+}
 
 
 class Settings(BaseModel):
@@ -22,6 +37,12 @@ class Settings(BaseModel):
     APP_HOST: str = os.getenv("APP_HOST", "0.0.0.0")
     APP_PORT: int = int(os.getenv("APP_PORT", "7860"))
     APP_ENV: str = os.getenv("APP_ENV", "production")
+
+    ENABLE_DEMO: bool = os.getenv("ENABLE_DEMO", "false").lower() == "true"
+
+    @property
+    def demo_enabled(self) -> bool:
+        return self.ENABLE_DEMO and self.APP_ENV.strip().lower() in {"local", "development", "test"}
 
     # Hugging Face AI Configuration
     # Model choices can be changed via environment variables
@@ -55,7 +76,7 @@ class Settings(BaseModel):
     SUPABASE_STORAGE_BUCKET: str = os.getenv("SUPABASE_STORAGE_BUCKET", "hybo-documents")
 
     # Security & Authentication
-    JWT_SECRET: str = os.getenv("JWT_SECRET", "hybo_telangana_dev_secret_key_9847192837")
+    JWT_SECRET: str = os.getenv("JWT_SECRET", "").strip()
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
     JWT_EXPIRATION_MINUTES: int = int(os.getenv("JWT_EXPIRATION_MINUTES", "1440"))
     ENABLE_AUDIT_LOGGING: bool = os.getenv("ENABLE_AUDIT_LOGGING", "true").lower() == "true"
@@ -68,7 +89,7 @@ class Settings(BaseModel):
 
     # Storage paths
     STORAGE_DIR: Path = BASE_DIR / "storage"
-    DATA_DIR: Path = BASE_DIR / "data"
+    DATA_DIR: Path = Path(os.getenv("HYBO_DATA_DIR") or BASE_DIR / "data")
 
     # Vector & Retrieval Parameters
     EMBEDDING_DIM: int = 384
@@ -79,6 +100,10 @@ class Settings(BaseModel):
 
 
 settings = Settings()
+if len(settings.JWT_SECRET.encode()) < 32 or settings.JWT_SECRET in LEGACY_SIGNING_KEYS:
+    if not settings.demo_enabled:
+        raise RuntimeError("Set JWT_SECRET to a randomly generated secret of at least 32 bytes.")
+    settings.JWT_SECRET = secrets.token_urlsafe(48)
 
 # Ensure local directories exist
 settings.STORAGE_DIR.mkdir(parents=True, exist_ok=True)

@@ -51,11 +51,8 @@ def main():
     print(f"🔹 Storage Bucket           : {settings.SUPABASE_STORAGE_BUCKET}")
     print(f"🔹 Allowed Ingestion Formats: {', '.join(sorted(settings.ALLOWED_EXTENSIONS))}")
     print("------------------------------------------------------------------")
-    print("🔑 Pre-Seeded Test Credentials:")
-    print("   • System Admin     : admin@hybo.telangana.gov.in       / Admin@1234")
-    print("   • Verified Official: official.ghmc@telangana.gov.in    / Official@1234")
-    print("   • Pending Official : pending.engineer@telangana.gov.in / Pending@1234 (Requires Admin Approval!)")
-    print("   • Citizen          : citizen.kavitha@gmail.com        / Citizen@1234")
+    if settings.demo_enabled:
+        print("Local demo sign-in is enabled.")
     print("==================================================================")
     print(f"🚀 Server launching at: http://localhost:{settings.APP_PORT}")
     print("   Floating ChatGPT Assistant ready at bottom right.")

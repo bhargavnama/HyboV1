@@ -45,7 +45,8 @@
 
     <!-- User & Quick Role Switcher (For testing roles and permissions) -->
     <div class="header-actions">
-      <select id="quick-role-select" class="form-control" style="padding: 0.35rem 0.6rem; font-size: 0.75rem; width: auto;" title="Quick switch test roles">
+      <select id="quick-role-select" class="form-control hidden" style="padding: 0.35rem 0.6rem; font-size: 0.75rem; width: auto;" title="Quick switch test roles">
+        <option value="">Local demo accounts</option>
         <option value="citizen">👤 Test: Citizen (Public)</option>
         <option value="official_pending">⏳ Test: Official (Pending Verification)</option>
         <option value="official_verified">✅ Test: Official (Verified GHMC)</option>
@@ -63,6 +64,10 @@
     <button class="nav-tab-btn active" data-tab="citizen">
       <span>🏙️</span>
       <span>Citizen & City Portal</span>
+    </button>
+    <button class="nav-tab-btn" data-tab="civicconnect">
+      <span aria-hidden="true">📝</span>
+      <span>CivicConnect AI</span>
     </button>
     <button class="nav-tab-btn" data-tab="official">
       <span>🏛️</span>
@@ -189,14 +194,14 @@
               <!-- FORM 1: CITIZEN LOGIN -->
               <div id="form-citizen-login" class="auth-form-content">
                 <div class="form-group">
-                  <label>Mobile Number or Email</label>
-                  <input type="text" id="login-citizen-id" class="form-control" placeholder="9876543210 or citizen@gmail.com" value="citizen.kavitha@gmail.com">
+                  <label for="login-citizen-id">Email</label>
+                  <input type="text" id="login-citizen-id" class="form-control" autocomplete="username">
                 </div>
                 <div class="form-group">
-                  <label>Password or OTP</label>
-                  <input type="password" id="login-citizen-pass" class="form-control" placeholder="••••••••" value="Citizen@1234">
+                  <label for="login-citizen-pass">Password</label>
+                  <input type="password" id="login-citizen-pass" class="form-control" placeholder="••••••••" autocomplete="current-password">
                 </div>
-                <button class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitCitizenLogin()">
+                <button class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitLogin('citizen')">
                   Sign In as Citizen 🚀
                 </button>
               </div>
@@ -243,14 +248,14 @@
               <!-- FORM 3: OFFICIAL LOGIN -->
               <div id="form-official-login" class="auth-form-content hidden">
                 <div class="form-group">
-                  <label>Government Employee ID or Official Email</label>
-                  <input type="text" id="login-official-id" class="form-control" placeholder="TG-GHMC-1001 or official.ghmc@telangana.gov.in" value="official.ghmc@telangana.gov.in">
+                  <label for="login-official-id">Official email</label>
+                  <input type="text" id="login-official-id" class="form-control" autocomplete="username">
                 </div>
                 <div class="form-group">
-                  <label>Password or OTP</label>
-                  <input type="password" id="login-official-pass" class="form-control" placeholder="••••••••" value="Official@1234">
+                  <label for="login-official-pass">Password</label>
+                  <input type="password" id="login-official-pass" class="form-control" placeholder="••••••••" autocomplete="current-password">
                 </div>
-                <button class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitOfficialLogin()">
+                <button class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" onclick="submitLogin('official')">
                   Sign In as Government Official 🏛️
                 </button>
               </div>
@@ -409,6 +414,156 @@
         </div>
       </div>
 
+    </section>
+
+    <section id="tab-civicconnect" class="tab-pane" aria-labelledby="civic-title">
+      <div class="section-header"><h2 id="civic-title">CivicConnect AI</h2></div>
+      <p class="district-desc">Describe a civic issue in Hyderabad, Telangana and save a private draft.</p>
+      <div id="civic-gate" class="service-card">
+        <p id="civic-access">Sign in with your citizen account to manage your drafts.</p>
+        <div><button type="button" id="civic-login" class="btn btn-primary">Sign in as a citizen</button></div>
+      </div>
+      <div id="civic-workspace" class="hidden">
+        <div class="cards-grid civic-grid">
+          <form id="civic-form" class="service-card" autocomplete="off">
+            <fieldset id="civic-fields">
+              <legend id="civic-form-title">New complaint</legend>
+              <div class="form-group">
+                <label for="civic-description">What happened?</label>
+                <textarea id="civic-description" name="description" class="form-control" required maxlength="5000" rows="5"></textarea>
+              </div>
+              <p id="civic-hazard-control"><label><input type="checkbox" id="civic-hazard-flag"> Immediate electrical hazard (fallen wire or active sparking)</label></p>
+              <p id="civic-hazard" class="notice-box hidden" role="alert"><strong>Keep away and <a href="tel:1912">call 1912</a>.</strong></p>
+              <p id="civic-drainage-danger" class="notice-box hidden" role="alert"><strong>If anyone is in immediate danger, <a href="tel:112">call 112</a>.</strong></p>
+              <p id="civic-streetlight-danger" class="notice-box hidden" role="alert"><strong>Keep away and <a href="tel:112">call 112</a> if anyone is in immediate danger.</strong></p>
+              <div class="form-group">
+                <label for="civic-category">Complaint category</label>
+                <button type="button" id="civic-suggest" class="btn btn-secondary">Suggest category</button>
+                <select id="civic-category" class="form-control">
+                  <option value="">General draft</option>
+                  <option value="water">Water</option>
+                  <option value="electricity">Electricity</option>
+                  <option value="roads">Roads</option>
+                  <option value="streetlights">Streetlights</option>
+                  <option value="garbage">Garbage</option>
+                  <option value="drainage">Drainage and Sewerage</option>
+                </select>
+                <p id="civic-category-hint" role="status"></p>
+              </div>
+              <button class="btn btn-primary hidden" type="button" id="civic-prepare">Confirm category and prepare details</button>
+              <div class="form-group">
+                <label for="civic-district_context">District context (optional)</label>
+                <input id="civic-district_context" name="district_context" list="civic-district-names" class="form-control" maxlength="100" aria-describedby="civic-district-hint">
+                <datalist id="civic-district-names"></datalist>
+                <p id="civic-district-hint">Add the actual locality or affected asset below. A district alone cannot identify its authority.</p>
+                <button type="button" class="btn btn-secondary hidden" id="civic-use-district"></button>
+              </div>
+              <div class="form-group">
+                <label for="civic-locality">Locality or address (optional)</label>
+                <input id="civic-locality" name="locality" class="form-control" maxlength="500">
+              </div>
+              <div class="form-group">
+                <label for="civic-city">City (optional)</label>
+                <input id="civic-city" name="city" class="form-control" maxlength="100">
+              </div>
+              <div class="form-group">
+                <label for="civic-state">State (optional)</label>
+                <input id="civic-state" name="state" class="form-control" maxlength="100">
+              </div>
+              <button class="btn btn-primary" type="submit" id="civic-general-preview">Preview general draft</button>
+              <button class="btn btn-secondary hidden" type="button" id="civic-new">New complaint</button>
+            </fieldset>
+          </form>
+          <section class="service-card hidden" id="civic-preview" aria-labelledby="civic-preview-title">
+            <h3 id="civic-preview-title" tabindex="-1">Draft preview</h3>
+            <p id="civic-preview-text"></p>
+            <p id="civic-preview-location"></p>
+            <div><button id="civic-save" class="btn btn-primary" type="button">Save draft</button></div>
+          </section>
+          <section class="service-card hidden" id="civic-structured" aria-labelledby="civic-review-title">
+            <h3 id="civic-review-title">Review water complaint</h3>
+            <p id="civic-review-hint" role="status"></p>
+            <fieldset id="civic-review-fields">
+              <div class="form-group">
+                <label id="civic-issue-label" for="civic-issue_type">Water issue</label>
+                <select id="civic-issue_type" class="form-control">
+                </select>
+              </div>
+              <div class="form-group"><label for="civic-summary">Short summary</label>
+                <textarea id="civic-summary" rows="2" maxlength="300" class="form-control"></textarea></div>
+              <div class="form-group"><label id="civic-observation-label" for="civic-symptoms">What did you observe?</label>
+                <textarea id="civic-symptoms" rows="3" maxlength="1000" class="form-control"></textarea></div>
+              <div id="civic-timing-group" class="form-group"><label for="civic-timing">Timing or duration (optional)</label>
+                <input id="civic-timing" maxlength="200" class="form-control"></div>
+              <div id="civic-road-location" class="hidden">
+                <div class="form-group"><label for="civic-road_name">Road or route name (if known)</label>
+                  <input id="civic-road_name" maxlength="200" class="form-control"></div>
+                <div class="form-group"><label for="civic-stretch">Affected stretch (junction, landmark or kilometre marker)</label>
+                  <input id="civic-stretch" maxlength="300" class="form-control"></div>
+                <div class="form-group"><label for="civic-direction_lane">Direction or lane (optional)</label>
+                  <input id="civic-direction_lane" maxlength="120" class="form-control"></div>
+              </div>
+              <div id="civic-light-location" class="hidden">
+                <div class="form-group"><label for="civic-locator">Named landmark, junction or affected stretch</label>
+                  <input id="civic-locator" maxlength="300" class="form-control"></div>
+                <div class="form-group"><label for="civic-pole_number">Pole number (optional)</label>
+                  <input id="civic-pole_number" maxlength="100" class="form-control"></div>
+              </div>
+              <div id="civic-garbage-location" class="hidden">
+                <div class="form-group"><label for="civic-site">Named collection point, landmark or street segment</label>
+                  <input id="civic-site" maxlength="300" class="form-control"></div>
+                <div class="form-group"><label for="civic-bin_id">Bin ID (optional)</label>
+                  <input id="civic-bin_id" maxlength="100" class="form-control"></div>
+                <div id="civic-garbage-drain" class="form-group hidden">
+                  <label for="civic-drain_intent">Do you want waste removed from the site or a blocked drain cleared?</label>
+                  <select id="civic-drain_intent" class="form-control">
+                    <option value="unknown">Choose what needs to be done</option>
+                    <option value="waste_removal">Remove waste from the site</option>
+                    <option value="drain_clearance">Clear the blocked drain</option>
+                  </select>
+                </div>
+              </div>
+              <div id="civic-drainage-location" class="hidden">
+                <div class="form-group"><label for="civic-drainage-site">Named junction, landmark or affected stretch</label>
+                  <input id="civic-drainage-site" maxlength="300" class="form-control"></div>
+                <div class="form-group"><label for="civic-asset_id">Asset ID (optional)</label>
+                  <input id="civic-asset_id" maxlength="100" class="form-control"></div>
+                <div class="form-group">
+                  <label for="civic-asset_type">Does this involve rainwater, sewage, or an unknown asset?</label>
+                  <select id="civic-asset_type" class="form-control">
+                    <option value="unknown">Unknown</option>
+                    <option value="storm_drain">Municipal storm drain or inlet</option>
+                    <option value="public_sewer">Public sewer or sewer manhole</option>
+                    <option value="private">Private asset</option>
+                    <option value="other">Other asset</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group"><label id="civic-provider-label" for="civic-provider">Who supplies the affected connection or area?</label>
+                <select id="civic-provider" class="form-control"></select></div>
+              <p><label><input type="checkbox" id="civic-confirm"> <span id="civic-confirm-label">I reviewed the complaint and confirm the reported location and provider selection.</span></label></p>
+              <button class="btn btn-secondary" type="button" id="civic-general">Use general draft</button>
+              <button class="btn btn-secondary" type="button" id="civic-save-details">Save water draft</button>
+              <button class="btn btn-primary" type="button" id="civic-approve">Approve complaint</button>
+            </fieldset>
+            <div id="civic-handoff" class="hidden">
+              <p id="civic-routing"></p>
+              <label for="civic-copy-text">Reviewed complaint</label>
+              <textarea id="civic-copy-text" readonly rows="6" class="form-control"></textarea>
+              <button class="btn btn-secondary" type="button" id="civic-copy">Copy complaint</button>
+              <button class="btn btn-primary hidden" type="button" id="civic-channel">Open official channel</button>
+              <p id="civic-care"></p>
+            </div>
+          </section>
+        </div>
+        <p id="civic-message" role="status"></p>
+        <div class="section-header">
+          <h2>My Complaints</h2>
+          <button id="civic-reload" class="btn btn-secondary" type="button">Reload</button>
+        </div>
+        <p id="civic-list-status" role="status"></p>
+        <ul id="civic-list"></ul>
+      </div>
     </section>
 
     <!-- ==========================================
@@ -702,80 +857,18 @@
 
   <!-- Application Scripts -->
   <script src="/static/js/app.js?v=20261014_2"></script>
+  <script src="/static/js/civicconnect.js"></script>
   <script src="/static/js/map.js?v=20261014_2"></script>
   <script src="/static/js/chat.js?v=20261014_2"></script>
   <script src="/static/js/admin.js?v=20261014_2"></script>
 
   <!-- Inline Auth Handlers -->
   <script>
-    async function submitCitizenLogin() {
-      const email = document.getElementById('login-citizen-id').value.trim();
-      const password = document.getElementById('login-citizen-pass').value;
-      if (!email || !password) return alert('Please enter email/mobile and password.');
-
-      try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          HYBO.token = data.access_token;
-          localStorage.setItem('hybo_token', data.access_token);
-          HYBO.currentUser = {
-            id: data.user_id,
-            email: data.email,
-            full_name: data.full_name,
-            role: data.role,
-            status: data.status,
-            department: data.department
-          };
-          HYBO.updateUserUI(HYBO.currentUser);
-          HYBO.closeAuthModal();
-          HYBO.showToast(`Welcome back, ${data.full_name}!`);
-        } else {
-          const err = await res.json();
-          alert(err.detail || 'Citizen login failed.');
-        }
-      } catch (e) {
-        alert('Network error: ' + e.message);
-      }
-    }
-
-    async function submitOfficialLogin() {
-      const email = document.getElementById('login-official-id').value.trim();
-      const password = document.getElementById('login-official-pass').value;
-      if (!email || !password) return alert('Please enter government ID/email and password.');
-
-      try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          HYBO.token = data.access_token;
-          localStorage.setItem('hybo_token', data.access_token);
-          HYBO.currentUser = {
-            id: data.user_id,
-            email: data.email,
-            full_name: data.full_name,
-            role: data.role,
-            status: data.status,
-            department: data.department
-          };
-          HYBO.updateUserUI(HYBO.currentUser);
-          HYBO.closeAuthModal();
-          HYBO.showToast(`Welcome Official, ${data.full_name}!`);
-        } else {
-          const err = await res.json();
-          alert(err.detail || 'Official login failed.');
-        }
-      } catch (e) {
-        alert('Network error: ' + e.message);
-      }
+    function submitLogin(role) {
+      return HYBO.signIn(
+        document.getElementById('login-' + role + '-id').value.trim(),
+        document.getElementById('login-' + role + '-pass').value
+      );
     }
 
     async function submitCitizenRegister() {
@@ -797,7 +890,7 @@
         });
         if (res.ok) {
           const data = await res.json();
-          alert(`Citizen registration successful! Demo verification OTP is ${data.demo_otp_code}. Please log in.`);
+          alert(data.demo_otp_code ? `Local demo verification code: ${data.demo_otp_code}` : data.message);
           HYBO.setAuthMode('login', 'citizen');
         } else {
           const err = await res.json();

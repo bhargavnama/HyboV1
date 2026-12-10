@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 
-from app.config import settings, BASE_DIR
+from app.config import settings, BASE_DIR, DEMO_ACCOUNTS, DEMO_EMAILS
 from app.models import (
     UserRole, UserStatus, DocAccessLevel,
     RegisterCitizenRequest, RegisterOfficialRequest, LoginRequest,
@@ -32,6 +32,7 @@ from app.auth import (
     create_access_token, get_current_user, get_current_user_optional,
     require_role
 )
+from app.civicconnect import router as civicconnect_router
 from app.database import db
 from app.ingestion import ingestion_engine
 from app.rag import rag_orchestrator
@@ -48,6 +49,8 @@ app = FastAPI(
     redoc_url="/api/redoc"
 )
 
+app.include_router(civicconnect_router)
+
 # CORS Middleware (Neutral, allowing secure local/deployed origin access)
 app.add_middleware(
     CORSMiddleware,
@@ -60,7 +63,9 @@ app.add_middleware(
 @app.middleware("http")
 async def add_cache_control_headers(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/static") or request.url.path == "/":
+    if request.url.path.startswith("/api/civicconnect/"):
+        response.headers["Cache-Control"] = "private, no-store"
+    elif request.url.path.startswith("/static") or request.url.path == "/":
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -124,9 +129,21 @@ async def get_system_config(current_user: Dict[str, Any] = Depends(get_current_u
 
 # --- AUTHENTICATION & OFFICIAL VERIFICATION ---
 
+@app.get("/api/auth/options")
+def auth_options():
+    return JSONResponse({"demo_accounts": DEMO_ACCOUNTS if settings.demo_enabled else {}},
+                        headers={"Cache-Control": "no-store"})
+
+
+def require_registration_delivery():
+    if not settings.demo_enabled:
+        raise HTTPException(503, "Registration is unavailable until account verification delivery is configured.")
+
+
 @app.post("/api/auth/register-citizen", response_model=Dict[str, Any])
 async def register_citizen(req: RegisterCitizenRequest, request: Request):
     """Register a new citizen account. Auto-generates OTP for verification."""
+    require_registration_delivery()
     existing = db.get_profile_by_email(req.email)
     if existing:
         raise HTTPException(
@@ -184,6 +201,7 @@ async def register_official(req: RegisterOfficialRequest, request: Request):
     a user enters a government ID!
     Status is set to 'pending_verification' and requires administrative approval.
     """
+    require_registration_delivery()
     existing = db.get_profile_by_email(req.email)
     if existing:
         raise HTTPException(
@@ -253,7 +271,7 @@ async def verify_otp(req: OTPVerifyRequest):
 async def login(req: LoginRequest, request: Request):
     """Authenticate citizen, official, or admin and issue JWT token."""
     profile = db.get_profile_by_email(req.email)
-    if not profile:
+    if not profile or (not settings.demo_enabled and profile["email"].casefold() in DEMO_EMAILS):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password."
@@ -273,6 +291,9 @@ async def login(req: LoginRequest, request: Request):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password."
         )
+
+    if not settings.demo_enabled and not profile["is_otp_verified"]:
+        raise HTTPException(403, "Account verification is required before sign-in.")
 
     token = create_access_token(
         user_id=profile["id"],

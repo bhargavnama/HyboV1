@@ -757,6 +757,7 @@ const TelanganaMap = {
           </div>
 
           <div class="district-quick-actions">
+            <button type="button" id="district-report" class="btn btn-primary">Report an issue in this district</button>
             <a href="${d.portal_url}" target="_blank" class="btn btn-primary">
               🌐 Official District Portal ↗
             </a>
@@ -874,6 +875,7 @@ const TelanganaMap = {
       </div>
     `;
 
+    viewContainer.querySelector('#district-report').addEventListener('click', () => HYBO.reportInDistrict(d.name));
     // Show view container, hide standard tabs
     viewContainer.style.display = 'block';
     if (mainTabs) mainTabs.style.display = 'none';
@@ -888,7 +890,7 @@ const TelanganaMap = {
     if (viewContainer) viewContainer.style.display = 'none';
     if (mainTabs) mainTabs.style.display = 'block';
     if (appNav) appNav.style.display = 'flex';
-    window.location.hash = '';
+    history.replaceState(null, '', window.location.pathname.startsWith('/district/') ? '/' : window.location.pathname + window.location.search);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   },
 
