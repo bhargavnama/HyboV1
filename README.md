@@ -54,6 +54,28 @@ Structured HYBO Response (Answer + Verified Sources + Service Action Cards + Hel
 
 > **Security Invariant**: Permission checking occurs **before** vector retrieval. Confidential chunks are never retrieved into the LLM context and then hidden. Citizens can only retrieve `PUBLIC` documents.
 
+## 🚌 Transportation Knowledge and Nearby Fuel Stations
+
+The public transportation references in `data/transport/` are indexed into the
+local RAG store when the application starts. They include a Mahalakshmi bus
+travel reference, fuel-price/station sourcing guidance, and transport service
+portals. These documents link to official publishers and intentionally do not
+claim live prices, eligibility decisions, or timetables.
+
+In the Transportation Intelligence tab, users can click a map location or
+explicitly grant browser location permission, then choose **Find nearby
+pumps**. HYBO queries OpenStreetMap's Overpass API for mapped fuel stations.
+Chat questions about the nearest petrol pump use the currently selected map
+location. Results are ordered by straight-line distance; OSM listings may be
+incomplete or stale, so users should confirm the station is open and has the
+fuel they need.
+
+Current fuel prices are only answered when an authorized JSON provider is
+configured through `FUEL_PRICE_PROVIDER_URL`. Without it, HYBO reports live
+prices as unavailable rather than guessing. The configured provider response
+shape and public data limitations are documented in
+`data/transport/fuel_prices_and_station_finder.md`.
+
 ---
 
 ## 🌐 Scope Enforcement & Anti-Hallucination Policy

@@ -346,6 +346,8 @@ class RAGQueryRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=1000)
     language: str = "en"  # "en", "te", "hi", "ur"
     session_id: Optional[str] = None
+    latitude: Optional[float] = Field(None, ge=-90, le=90)
+    longitude: Optional[float] = Field(None, ge=-180, le=180)
 
 
 class SourceCitation(BaseModel):
@@ -378,6 +380,8 @@ class RAGQueryResponse(BaseModel):
     service_cards: List[StructuredServiceCard] = []
     suggested_questions: List[str] = []
     query_timestamp: str
+    session_id: Optional[str] = None
+    transport_data: Optional[Dict[str, Any]] = None
 
 
 # --- AUDIT SCHEMAS ---

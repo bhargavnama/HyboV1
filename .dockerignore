@@ -26,6 +26,9 @@ data/**
 !data/telangana_schemes_knowledge_base_indexed.json
 !telangana_schemes_knowledge_base.json
 !data/telangana_districts.geojson
+!data/transport/
+data/transport/**
+!data/transport/*.md
 
 **/.env*
 **/*.db*

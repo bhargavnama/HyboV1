@@ -38,6 +38,7 @@ from app.ingestion import ingestion_engine
 from app.rag import rag_orchestrator
 from app.audit import record_audit
 from app.translator import translator
+from app.transport import transport_tools
 
 
 # Initialize FastAPI App
@@ -54,7 +55,7 @@ app.include_router(civicconnect_router)
 # CORS Middleware (Neutral, allowing secure local/deployed origin access)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[origin.strip() for origin in settings.CORS_ALLOWED_ORIGINS.split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -188,7 +189,7 @@ async def register_citizen(req: RegisterCitizenRequest, request: Request):
         "message": "Citizen registration successful. Please verify using OTP.",
         "user_id": user_id,
         "email": req.email,
-        "demo_otp_code": otp  # Exposed for local testing/demo convenience
+        **({"demo_otp_code": otp} if settings.APP_ENV != "production" else {})
     }
 
 
@@ -251,7 +252,7 @@ async def register_official(req: RegisterOfficialRequest, request: Request):
         "user_id": user_id,
         "email": req.email,
         "status": UserStatus.PENDING_VERIFICATION.value,
-        "demo_otp_code": otp
+        **({"demo_otp_code": otp} if settings.APP_ENV != "production" else {})
     }
 
 
@@ -414,7 +415,41 @@ async def query_rag(
     4. Invokes Hugging Face LLM.
     5. Returns structured answer with source citations, URLs, helplines & location data.
     """
-    return rag_orchestrator.process_query(req, user)
+    result = rag_orchestrator.process_query(req, user)
+    session_id = req.session_id or str(uuid.uuid4())
+    now_str = datetime.now(timezone.utc).isoformat()
+    db.ensure_chat_session(
+        session_id=session_id,
+        user_id=user.get("sub") if user else None,
+        title="HYBO Transportation/Civic Assistance",
+    )
+    db.save_chat_message({
+        "message_id": str(uuid.uuid4()),
+        "session_id": session_id,
+        "sender": "user",
+        "content": req.query,
+        "language": req.language,
+        "original_language": req.language,
+        "sources_json": "[]",
+        "is_telangana_scope": result.is_telangana_scope,
+        "response_type": "user_query",
+        "created_at": now_str,
+    })
+    db.save_chat_message({
+        "message_id": str(uuid.uuid4()),
+        "session_id": session_id,
+        "sender": "assistant",
+        "content": result.answer,
+        "language": result.language,
+        "original_language": result.language,
+        "sources_json": __import__("json").dumps([source.model_dump() for source in result.sources]),
+        "is_telangana_scope": result.is_telangana_scope,
+        "response_type": result.response_type,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    response = result.model_dump()
+    response["session_id"] = session_id
+    return response
 
 
 # --- ORIGIN / DATA MANAGEMENT (DOCUMENT INGESTION) ---
@@ -545,6 +580,121 @@ async def get_district_detail(ident: str):
 async def get_departments():
     """Returns list of major Telangana government departments, portals, and emergency contacts."""
     return db.list_departments()
+
+
+@app.get("/api/transport/rto-codes")
+async def get_transport_rto_codes(district: Optional[str] = None):
+    """Returns Telangana Transport Department (RTA) TG series district codes (TG-01 to TG-38)."""
+    return db.list_rto_offices(district=district)
+
+
+@app.get("/api/transport/overview")
+async def get_transport_overview():
+    """Returns comprehensive Telangana Transportation Department & Mobility overview."""
+    all_depts = db.list_departments()
+    transport_codes = {"TRANSPORT", "TGSRTC", "HMRL"}
+    agencies = [d for d in all_depts if d.get("code") in transport_codes]
+    rto_offices = db.list_rto_offices()
+    return {
+        "department": "Telangana Transport, Roads & Public Transit",
+        "agencies": agencies,
+        "rto_codes_count": len(rto_offices),
+        "rto_offices": rto_offices,
+        "helplines": {
+            "transport_rta": "040-23370081",
+            "transport_rta_alt": ["040-23370083", "040-23370084"],
+            "tgsrtc": "040-69440000",
+            "hmrl_metro": "040-23332555"
+        },
+        "key_services": [
+            {
+                "id": "rta_dl_ll",
+                "agency": "TRANSPORT",
+                "title": "Driving Licence & Learner's Licence (Sarathi)",
+                "description": "Book LL/DL slots, renew driving licences, update address, or apply for an International Driving Permit.",
+                "portal_url": "https://sarathi.parivahan.gov.in",
+                "helpline": "040-23370081"
+            },
+            {
+                "id": "rta_vehicle_rc",
+                "agency": "TRANSPORT",
+                "title": "TG Vehicle Registration, Tax & Fitness (RTA)",
+                "description": "Manage TG-series vehicle registration, ownership transfer, hypothecation, road tax, fitness certificates, and fancy numbers.",
+                "portal_url": "https://transport.telangana.gov.in",
+                "helpline": "040-23370081"
+            },
+            {
+                "id": "tgsrtc_transit",
+                "agency": "TGSRTC",
+                "title": "TGSRTC Buses, Mahalakshmi & Airport Pushpak",
+                "description": "Intercity reservations, Mahalakshmi free bus travel for domicile women in Palle Velugu & Express buses, T-24 & student passes.",
+                "portal_url": "https://www.tgsrtc.telangana.gov.in",
+                "helpline": "040-69440000"
+            },
+            {
+                "id": "hmrl_metro",
+                "agency": "HMRL",
+                "title": "Hyderabad Metro Rail (Red, Green & Blue Corridors)",
+                "description": "3-corridor 69 km urban metro network across 57 stations (Miyapur–LB Nagar, JBS–MGBS, Nagole–Raidurg).",
+                "portal_url": "https://www.ltmetro.com",
+                "helpline": "040-23332555"
+            }
+        ]
+    }
+
+@app.get("/api/transport/tools")
+async def get_transport_tools(current_user: Dict[str, Any] = Depends(get_current_user_optional)):
+            """Return registered transportation tool capabilities and provider status."""
+            return {"tools": transport_tools.list_tools(), "timestamp": datetime.now(timezone.utc).isoformat()}
+
+
+@app.get("/api/transport/map")
+async def get_transport_map():
+            return transport_tools.get_transport_map()
+
+
+@app.get("/api/transport/fuel-prices")
+async def get_fuel_prices(location: str = "Hyderabad"):
+            return transport_tools.get_fuel_prices(location)
+
+
+@app.get("/api/transport/fuel-stations")
+async def get_fuel_stations(latitude: float, longitude: float, radius_m: int = 5000):
+            if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+                raise HTTPException(status_code=422, detail="Invalid latitude or longitude.")
+            if not 100 <= radius_m <= 5000:
+                raise HTTPException(status_code=422, detail="radius_m must be between 100 and 5000.")
+            return transport_tools.get_nearby_fuel_stations(latitude, longitude, radius_m)
+
+
+@app.get("/api/transport/ev-charging")
+async def get_ev_stations(latitude: float, longitude: float, radius_m: int = 5000):
+            return transport_tools.get_ev_charging_stations(latitude, longitude, radius_m)
+
+
+@app.get("/api/transport/bus")
+async def get_bus_information():
+            return transport_tools.get_bus_information()
+
+
+@app.get("/api/transport/metro")
+async def get_metro_information():
+            return transport_tools.get_metro_information()
+
+
+@app.post("/api/transport/route")
+async def get_transport_route(
+            origin_latitude: float,
+            origin_longitude: float,
+            destination_latitude: float,
+            destination_longitude: float,
+):
+            return await transport_tools.get_route_distance_and_duration(
+                origin_latitude,
+                origin_longitude,
+                destination_latitude,
+                destination_longitude,
+            )
 
 
 @app.get("/api/portals/directory")

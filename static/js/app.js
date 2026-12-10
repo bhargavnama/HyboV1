@@ -8,6 +8,7 @@ const HYBO = {
   token: localStorage.getItem('hybo_token') || null,
   districts: [],
   departments: [],
+  rtoOffices: [],
   currentLanguage: 'en',
   authVersion: 0,
   activeAuthTab: 'login', // 'login' | 'register'
@@ -21,6 +22,7 @@ const HYBO = {
     this.loadAuthOptions();
     this.loadDistricts();
     this.loadDepartments();
+    this.loadTransportOverview();
     this.loadPortalDirectoryData();
     this.checkSystemHealth();
   },
@@ -81,6 +83,14 @@ const HYBO = {
       });
     }
 
+    // RTO Code Search Filter
+    const rtoSearchInput = document.getElementById('rto-search-input');
+    if (rtoSearchInput) {
+      rtoSearchInput.addEventListener('input', (e) => {
+        this.filterRtoCodes(e.target.value);
+      });
+    }
+
     // Role Quick Switcher for convenient testing
     const roleSelect = document.getElementById('quick-role-select');
     if (roleSelect) {
@@ -129,6 +139,8 @@ const HYBO = {
       AdminModule.loadDocuments();
     } else if (tabId === 'official' && typeof AdminModule !== 'undefined') {
       AdminModule.loadOfficialDocuments();
+    } else if (tabId === 'transportation' && typeof TransportationMap !== 'undefined') {
+      TransportationMap.init();
     }
   },
 
@@ -176,7 +188,9 @@ const HYBO = {
 
       if (roleSelect) {
         if (user.role === 'ADMIN') roleSelect.value = 'admin';
-        else if (user.role === 'OFFICIAL' && !isPending) roleSelect.value = 'official_verified';
+        else if (user.role === 'OFFICIAL' && !isPending) {
+          roleSelect.value = (user.department === 'Telangana Transport Department') ? 'official_transport' : 'official_verified';
+        }
         else if (user.role === 'OFFICIAL' && isPending) roleSelect.value = 'official_pending';
         else roleSelect.value = 'citizen';
       }
@@ -477,6 +491,88 @@ const HYBO = {
     } catch (e) {
       console.warn("Departments load failed:", e);
     }
+  },
+
+  async loadTransportOverview() {
+    try {
+      const res = await fetch('/api/transport/overview');
+      if (res.ok) {
+        const data = await res.json();
+        this.rtoOffices = data.rto_offices || [];
+        this.renderTransportServices(data.key_services || []);
+        this.renderRtoCodes(this.rtoOffices);
+      }
+    } catch (e) {
+      console.warn("Transport overview load failed:", e);
+    }
+  },
+
+  renderTransportServices(services) {
+    const container = document.getElementById('transport-services-grid');
+    if (!container) return;
+    container.innerHTML = '';
+
+    services.forEach(svc => {
+      const card = document.createElement('div');
+      card.className = 'service-card';
+      card.innerHTML = `
+        <div>
+          <div class="service-card-header">
+            <span class="service-dept-tag">${svc.agency}</span>
+            <span class="badge badge-success">Active</span>
+          </div>
+          <h3>${svc.title}</h3>
+          <p>${svc.description}</p>
+          <div class="service-contact-info">
+            <div>📞 Helpline: <strong>${svc.helpline}</strong></div>
+            <div>🌐 Portal: <a href="${svc.portal_url}" target="_blank">${svc.portal_url.replace('https://', '')}</a></div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem;">
+          <a href="${svc.portal_url}" target="_blank" class="btn btn-primary" style="flex-grow: 1; font-size: 0.75rem;">
+            Open Portal ↗
+          </a>
+          <button class="btn btn-secondary" style="font-size: 0.75rem;" onclick="ChatModule.openWithPrompt('Tell me about ${svc.title.replace(/'/g, "\\'")}')">
+            Ask AI 💬
+          </button>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+  },
+
+  renderRtoCodes(offices) {
+    const tbody = document.getElementById('rto-codes-table-body');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    if (!offices || offices.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No matching RTO codes found.</td></tr>';
+      return;
+    }
+
+    offices.forEach(rto => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><span class="badge badge-primary">${rto.rto_code}</span></td>
+        <td><strong>${rto.district_name}</strong></td>
+        <td>${rto.office_name}</td>
+        <td><span class="badge badge-info">${rto.zone || 'Telangana'}</span></td>
+        <td><a href="tel:${rto.helpline}" style="color: var(--primary); text-decoration: none; font-weight: 600;">📞 ${rto.helpline}</a></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  },
+
+  filterRtoCodes(query) {
+    const q = query.toLowerCase().trim();
+    const filtered = this.rtoOffices.filter(r =>
+      r.rto_code.toLowerCase().includes(q) ||
+      r.district_name.toLowerCase().includes(q) ||
+      r.office_name.toLowerCase().includes(q) ||
+      (r.zone && r.zone.toLowerCase().includes(q))
+    );
+    this.renderRtoCodes(filtered);
   },
 
   renderDepartments(items) {

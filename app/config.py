@@ -19,6 +19,7 @@ load_dotenv(dotenv_path=BASE_DIR / ".env")
 DEMO_ACCOUNTS = {
     "admin": {"email": "admin@hybo.telangana.gov.in", "password": "Admin@1234"},
     "official_verified": {"email": "official.ghmc@telangana.gov.in", "password": "Official@1234"},
+    "official_transport": {"email": "official.transport@telangana.gov.in", "password": "Transport@1234"},
     "official_pending": {"email": "pending.engineer@telangana.gov.in", "password": "Pending@1234"},
     "citizen": {"email": "citizen.kavitha@gmail.com", "password": "Citizen@1234"},
 }
@@ -68,6 +69,15 @@ class Settings(BaseModel):
     # Optional dedicated Hugging Face Inference Endpoint URL
     HF_INFERENCE_ENDPOINT: str = os.getenv("HF_INFERENCE_ENDPOINT", "")
     
+    # Transportation provider configuration
+    ROUTE_PROVIDER_URL: str = os.getenv("ROUTE_PROVIDER_URL", "")
+    TRANSPORT_DATA_PROVIDER_URL: str = os.getenv("TRANSPORT_DATA_PROVIDER_URL", "")
+    FUEL_PRICE_PROVIDER_URL: str = os.getenv("FUEL_PRICE_PROVIDER_URL", "")
+    OVERPASS_API_URL: str = os.getenv("OVERPASS_API_URL", "https://overpass-api.de/api/interpreter")
+    EV_CHARGING_PROVIDER_URL: str = os.getenv("EV_CHARGING_PROVIDER_URL", "")
+    TRAFFIC_PROVIDER_URL: str = os.getenv("TRAFFIC_PROVIDER_URL", "")
+    MAPBOX_TOKEN: str = os.getenv("MAPBOX_TOKEN", "")
+
     # Supabase Database & Storage Configuration
     SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
     SUPABASE_ANON_KEY: str = os.getenv("SUPABASE_ANON_KEY", "")
@@ -80,6 +90,7 @@ class Settings(BaseModel):
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
     JWT_EXPIRATION_MINUTES: int = int(os.getenv("JWT_EXPIRATION_MINUTES", "1440"))
     ENABLE_AUDIT_LOGGING: bool = os.getenv("ENABLE_AUDIT_LOGGING", "true").lower() == "true"
+    CORS_ALLOWED_ORIGINS: str = os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:7860")
 
     # File Ingestion Limits
     MAX_FILE_SIZE_MB: int = int(os.getenv("MAX_FILE_SIZE_MB", "25"))
